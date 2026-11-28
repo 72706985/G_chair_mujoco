@@ -280,7 +280,7 @@ def main():
           'last_frame_ms = millis();   // 自主模式也算' in main_cpp
           and 'max(-440L, min(440L, delta))' in main_cpp
           and 'neutral_steps(selftest_axis) + 300' in main_cpp
-          and 'neutral_steps(axis) + steps' in main_cpp
+          and 'long target = base + steps' in main_cpp
           and 'TELEMETRY_UDP_PORT 4124' in wifi_h
           and '#define STATUS_IP' in wifi_cfg
           and all(('#' + c) in main_cpp for c in ('A', 'B', 'ZS')),
