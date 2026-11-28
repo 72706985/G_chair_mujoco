@@ -64,8 +64,8 @@ def main():
         cpp = np.array([[float(v) for v in l.split()]
                         for l in out.stdout.strip().split('\n')])
 
-    # Python 侧关闭限速器（C++ 只做 110mm/s 目标限速，不复制自适应前瞻）
-    mp = MotionPipeline(max_speed=0)
+    # C++ 已移植位姿空间自适应限速器，与上位机默认 max_speed=110 一致
+    mp = MotionPipeline()
     py = np.array([mp.pose_and_disp(
         {k: float(row[j]) for j, k in enumerate(TELEMETRY_CHANNELS)}, 0.02)[1]
         for row in data])

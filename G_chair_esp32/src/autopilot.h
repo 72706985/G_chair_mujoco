@@ -28,6 +28,9 @@ static float lp[4] = {0, 0, 0, 0};        // ax, az, ay, rot_y 低通状态
 static bool lp_init = false;
 static float wo_prev[6] = {0}, wo_out[6] = {0};
 static bool wo_init = false;
+// 自适应限速器状态（与 speed_limiter.py 同源）
+static float lim_prev_pose[6] = {0}, lim_prev_disp[6] = {0};
+static bool lim_init = false;
 
 static inline float clampf(float v, float lo, float hi) {
     return v < lo ? lo : (v > hi ? hi : v);
@@ -56,6 +59,43 @@ static void inverse_kinematics(float x, float y, float z,
         float dx = wx - BASE[i][0], dy = wy - BASE[i][1], dz = wz;
         disp_mm[i] = sqrtf(dx * dx + dy * dy + dz * dz) - LEG_MIDDLE;
     }
+}
+
+/// 自适应限速：若目标位姿对应的缸速超 110mm/s，二分回拉到上一帧位姿
+static void limit_pose(const float pose[6], float out[6], float dt) {
+    float target[6];
+    inverse_kinematics(pose[0], pose[1], pose[2], pose[3], pose[4], pose[5], target);
+    for (int i = 0; i < 6; i++) target[i] = clampf(target[i], -95.0f, 95.0f);
+    if (!lim_init) {
+        for (int i = 0; i < 6; i++) {
+            lim_prev_pose[i] = pose[i];
+            lim_prev_disp[i] = target[i];
+            out[i] = pose[i];
+        }
+        lim_init = true;
+        return;
+    }
+    float lo = 0.0f, hi = 1.0f;
+    for (int it = 0; it < 8; it++) {
+        float mid = 0.5f * (lo + hi);
+        float cand[6], d[6];
+        for (int i = 0; i < 6; i++)
+            cand[i] = lim_prev_pose[i] + mid * (pose[i] - lim_prev_pose[i]);
+        inverse_kinematics(cand[0], cand[1], cand[2], cand[3], cand[4], cand[5], d);
+        float speed = 0;
+        for (int i = 0; i < 6; i++) {
+            float v = fabsf(clampf(d[i], -95.0f, 95.0f) - lim_prev_disp[i]) / dt;
+            if (v > speed) speed = v;
+        }
+        if (speed > 110.0f) hi = mid; else lo = mid;
+    }
+    for (int i = 0; i < 6; i++) {
+        out[i] = lim_prev_pose[i] + lo * (pose[i] - lim_prev_pose[i]);
+        lim_prev_pose[i] = out[i];
+    }
+    inverse_kinematics(out[0], out[1], out[2], out[3], out[4], out[5], lim_prev_disp);
+    for (int i = 0; i < 6; i++)
+        lim_prev_disp[i] = clampf(lim_prev_disp[i], -95.0f, 95.0f);
 }
 
 /// 输入车体加速度(G)与偏航角速度(rad/s)，输出 6缸位移(mm)
@@ -92,15 +132,21 @@ static void update(float ax, float az, float ay, float ry, float dt,
         }
     }
 
-    inverse_kinematics(wo_out[0], wo_out[1], wo_out[2],
-                       wo_out[3], wo_out[4], wo_out[5], disp_mm);
+    // 与上位机一致：先在位姿空间自适应限速，再由同一个位姿做 IK，几何严格一致
+    float limited[6];
+    limit_pose(wo_out, limited, dt);
+    inverse_kinematics(limited[0], limited[1], limited[2],
+                       limited[3], limited[4], limited[5], disp_mm);
     for (int i = 0; i < 6; i++)
         disp_mm[i] = clampf(disp_mm[i], -95.0f, 95.0f);
 }
 
 static void reset() {
-    lp_init = false; wo_init = false;
-    for (int i = 0; i < 6; i++) { lp[i] = 0; wo_prev[i] = 0; wo_out[i] = 0; }
+    lp_init = false; wo_init = false; lim_init = false;
+    for (int i = 0; i < 6; i++) {
+        lp[i] = 0; wo_prev[i] = 0; wo_out[i] = 0;
+        lim_prev_pose[i] = 0; lim_prev_disp[i] = 0;
+    }
 }
 
 /// 解析 "25个空格分隔浮点数"，取 ch0/1/2/6。成功返回 true

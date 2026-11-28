@@ -3,6 +3,12 @@
 > 按时间倒序记录重要改动。当前状态见 `STATUS.md`，系统地图见 `SYSTEM_OVERVIEW.md`。
 
 ## 2026-11-27 23:20 工作流修正
+## 2026-11-29 00:10 自主限速器移植
+
+- 把 `speed_limiter.py` 的位姿空间自适应限速（8 次二分回拉）移植到 `autopilot.h`，
+  与上位机默认 max_speed=110 管线 400 帧逐帧误差 **0.0001mm**，单帧最大位移均 2.20mm。
+- 三版固件编译 SUCCESS；`test-ap` 7 PASS、`test-autowifi` 3 PASS。
+
 ## 2026-11-28 22:34 监控录制/验证收尾
 
 - 监控模式 Web 录制按钮现在保存 `output/autonomous_log.csv`（t + cur0..5 + tgt0..5 + 限位/锁存/急停/使能）。
