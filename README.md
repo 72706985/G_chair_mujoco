@@ -5,6 +5,8 @@
 > ⚡ **速查卡**：`CHEATSHEET.md` —— 日常命令/接线/关键数值一页看完。
 > 📋 **实机部署一页纸**：`QUICKSTART.md` —— 接线、烧录、自检、上手，照着做即可。
 > 🔌 **协议规范**：`PROTOCOL.md` —— UDP/串口帧/状态帧格式、换算、时序（调试抓包对照）。
+> 📶 **ESP32 自主 WiFi**：`G_chair_esp32/AUTOPILOT_WIFI.md` —— 游戏机直连板子、上位机只监控。
+> 🔧 **实物映射**：`G_chair_hw/HARDWARE_MAP.md` —— 双 Mega/ESP32 通道对应与实测记录。
 > 🚀 **一键启动**：`./run.sh --help`
 
 用 MuJoCo 验证 6-DOF Stewart 平台的运动学、闭环机构、行程、奇异位形与控制跟踪，
