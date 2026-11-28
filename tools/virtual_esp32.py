@@ -54,6 +54,7 @@ def main():
     ap.add_argument('--status-port', type=int, default=0,
                     help='状态帧目标端口，默认同--cmd-port')
     ap.add_argument('--seconds', type=float, default=0)
+    ap.add_argument('--verbose', action='store_true')
     a = ap.parse_args()
 
     lib, td = build_lib()
@@ -119,7 +120,7 @@ def main():
                     delta = max(-440, min(440, target - last_steps[i]))
                     last_steps[i] += delta
             cur = last_steps
-            if int(time.time() * 10) % 20 == 0:
+            if a.verbose and int(time.time() * 10) % 20 == 0:
                 print('[state] on=%d cur0=%d' % (1 if on else 0, cur[0]), flush=True)
             body = ','.join(str(x) for x in cur + cur) + ',0,1,0,A%d,L0' % (1 if on else 0)
             cmd.sendto(('$' + body + '\n').encode(),
