@@ -9,7 +9,8 @@
 驱动 Stewart 六轴平台的 6 个伺服电缸，实现赛车体感座椅。
 
 数据来自 **GTA5**（通过 ScriptHookV mod 发 UDP），上位机做"加速度→姿态→缸位移"映射，
-ESP32 只负责把 6 缸位移转成精确步进脉冲（硬件 RMT，不受 WiFi/软件干扰）。
+ESP32 把 6 缸位移转成精确步进脉冲（10µs 硬件定时器 ISR）。也可烧 WiFi 自主版：
+游戏机直发遥测到 ESP32，板子自己完成映射/IK/限速并驱动电缸，上位机退化为监控+指令。
 
 ```
 ┌─────────────┐   UDP 25浮点   ┌──────────────────────────────────┐
@@ -92,9 +93,11 @@ cd sim
 | `FLYPT_GAMES_REFERENCE.md` | FlyPT 支持游戏与数据来源（GTA5 不在其中；本系统不依赖 FlyPT） |
 | `tests/test_chain.py` | 全链路回归测试（19 项） |
 | `tests/test_robustness.py` | 健壮性测试（18 项） |
-| `tests/test_protocol.py` | 协议/换算/状态帧/日志分析/常量一致性测试（40 项） |
-| `tests/test_web.py` | Web/WS 接口 + WiFi 状态帧测试（6 项） |
-| `tools/preflight.py` | 上实机前 GO/NO-GO 汇总（10 项检查） |
+| `tests/test_protocol.py` | 协议/换算/状态帧/日志分析/常量一致性测试（43 项） |
+| `tests/test_web.py` | Web/WS 接口 + WiFi 状态帧测试（13 项） |
+| `tests/test_autopilot_parity.py` | C++ 自主算法 vs Python 管线一致性（7 项） |
+| `tests/test_autowifi_e2e.py` | 自主 WiFi 端到端（虚拟 ESP32，3 项） |
+| `tools/preflight.py` | 上实机前 GO/NO-GO 汇总（12 项检查） |
 | `tools/doctor.py` | 环境诊断（依赖/串口/ADB/GitHub DNS） |
 
 ## 五、已知限制与下一步

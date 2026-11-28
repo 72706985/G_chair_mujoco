@@ -9,6 +9,7 @@
 
 | 项 | 状态 | 证据 |
 |---|---|---|
+| ESP32 自主 WiFi 模式 | ✅ 代码+端到端 | C++ 算法与 Python 400帧误差 0.000098mm；虚拟ESP32+monitor 实测状态/自主位移/#N 回中（见 `G_chair_esp32/AUTOPILOT_WIFI.md`）；**实机 WiFi 待验证** |
 | **真实双 Mega 硬件点动（空载）** | ✅ 实测 | 两块 Mega2560 均动作；六缸通道映射确认、方向一致、六轴同步升降平稳；GTA5 78–88s 数据回放动作明显连续自然（详见 `G_chair_hw/HARDWARE_MAP.md`） |
 | MuJoCo 模型与机构校验 | ✅ | 条件数 7.73、可达率 500/500、静态跟踪 RMS 1.60mm（`G_chair_mujoco/README.md`） |
 | 仿真=实机统一映射 | ✅ | 共用 `MotionPipeline` + 实物几何，回放跟踪 RMS 1.65mm（旧几何时 5.41mm） |
@@ -74,8 +75,10 @@ HOST_APP.md               一键上位机（监控+调参+回放）
 STATUS.md                 本文：状态快照
 tests/test_chain.py       19 项链路测试
 tests/test_robustness.py   18 项健壮性测试
-tests/test_protocol.py    40 项协议/状态帧/日志分析/常量一致性测试
-tests/test_web.py        11 项 Web/WS 接口+WiFi状态帧测试
+tests/test_protocol.py    43 项协议/状态帧/日志分析/常量一致性测试
+tests/test_web.py        13 项 Web/WS 接口+WiFi状态帧测试
+tests/test_autopilot_parity.py 7 项 C++/Python 算法一致性
+tests/test_autowifi_e2e.py 3 项 自主WiFi端到端（虚拟ESP32）
 tools/preflight.py        上实机前 GO/NO-GO 汇总
 tools/full_chain_sim.py   全链路数值仿真
 tools/analyze_run.py      录制日志分析 + --compare 调参前后对比
