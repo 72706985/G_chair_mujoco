@@ -11,88 +11,98 @@
  *       超过 500ms 无有效帧 -> 回中位。
  */
 #include <Arduino.h>
-#include <driver/rmt.h>
 #include "config.h"
 #ifdef USE_WIFI
 #include "wifi_udp.h"
 #endif
 
+// ---------------------- 步进输出（硬件定时器 ISR，6 路独立）----------------------
+// 当前 Arduino-ESP32 核心的 RMT 旧驱动在这块板上只接受通道 0~3，
+// 无法驱动 6 个缸。改为 1MHz 硬件定时器中断里直接翻转 GPIO 产生脉冲：
+// 每轴独立的 next_at / period_us，最小 39us，最大 4000us，与原减速曲线一致。
 struct Stepper {
-    rmt_channel_t chan;
     volatile long current = CENTER_POS_STEPS;
     volatile long target  = CENTER_POS_STEPS;
     volatile int  dir = 1;
     volatile bool running = false;
     volatile uint32_t period_us = SAMPLE_PERIOD_US;
+    volatile uint32_t next_at = 0;
+    volatile bool pulse_high = false;
+    volatile uint32_t low_at = 0;
     uint8_t pin_step, pin_dir;
-    rmt_item32_t item;
     // 限位锁存：+1=上限位触发(只许向下)，-1=下限位触发(只许向上)，0=正常
     int8_t limitLatch = 0;
 };
 
 static Stepper axes[NUM_AXES];
+static volatile uint32_t isr_us = 0;
+static hw_timer_t *stepTimer = nullptr;
 
-// 1MHz 分辨率 (80MHz/80) -> 1 tick = 1us, duration 值直接是微秒
-static void set_period(Stepper &s, uint32_t period_us) {
-    if (period_us < MIN_PULSE_PERIOD_US) period_us = MIN_PULSE_PERIOD_US;
-    if (period_us > MAX_PULSE_PERIOD_US) period_us = MAX_PULSE_PERIOD_US;
-    s.period_us = period_us;
-    const uint32_t high = 5;
-    const uint32_t low = period_us > high ? period_us - high : 1;
-    s.item.level0 = 1;  s.item.duration0 = high;
-    s.item.level1 = 0;  s.item.duration1 = low;
-    if (s.running) {
-        // 修 P0-1：loop 模式下 wait_tx_done=true 会等到"所有 item 发完"，
-        // 而 loop_en=无限循环永远不会满足 -> 卡死。正确做法（参考 Arduino rmtWriteLooping）：
-        // 先停 -> 用 wait=false 重新加载 -> 重启循环。
-        rmt_tx_stop(s.chan);
-        rmt_write_items(s.chan, &s.item, 1, false);
-        rmt_tx_start(s.chan, true);   // true = loop 模式
+#define STEP_SET(i) (GPIO.out_w1ts = (1U << PIN_STEP[i]))
+#define STEP_CLR(i) (GPIO.out_w1tc = (1U << PIN_STEP[i]))
+
+void IRAM_ATTR step_isr() {
+    isr_us += 10;
+    for (int i = 0; i < NUM_AXES; i++) {
+        Stepper &s = axes[i];
+        if (s.pulse_high && isr_us >= s.low_at) {
+            STEP_CLR(i);
+            s.pulse_high = false;
+        }
+        if (!s.running || isr_us < s.next_at) continue;
+
+        // 发一个 5us 高脉冲，然后按当前 period 安排下一次
+        STEP_SET(i);
+        s.pulse_high = true;
+        s.low_at = isr_us + 10;
+        s.current += s.dir;
+
+        long diff = s.target - s.current;
+        if ((s.dir > 0 && diff <= 0) || (s.dir < 0 && diff >= 0)) {
+            s.current = s.target;
+            s.running = false;
+        } else {
+            long p = labs(diff) > 0 ? (long)(SAMPLE_PERIOD_US / labs(diff))
+                                     : (long)MAX_PULSE_PERIOD_US;
+            if (p < (long)MIN_PULSE_PERIOD_US) p = MIN_PULSE_PERIOD_US;
+            if (p > (long)MAX_PULSE_PERIOD_US) p = MAX_PULSE_PERIOD_US;
+            s.period_us = (uint32_t)p;
+            s.next_at = isr_us + (uint32_t)p;
+        }
     }
 }
 
-static void rmt_init_axis(int i) {
-    Stepper &s = axes[i];
-    s.chan = (rmt_channel_t)i;          // 0~5
-    s.pin_step = PIN_STEP[i];
-    s.pin_dir = PIN_DIR[i];
-    pinMode(s.pin_dir, OUTPUT);
-    digitalWrite(s.pin_dir, LOW);
-
-    rmt_config_t cfg = {};
-    cfg.rmt_mode = RMT_MODE_TX;
-    cfg.channel = s.chan;
-    cfg.gpio_num = (gpio_num_t)s.pin_step;
-    cfg.mem_block_num = 1;
-    cfg.clk_div = 80;                   // 1 MHz
-    cfg.tx_config.loop_en = true;       // 无限循环发送
-    cfg.tx_config.carrier_en = false;
-    cfg.tx_config.idle_output_en = true;
-    cfg.tx_config.idle_level = RMT_IDLE_LEVEL_LOW;
-    ESP_ERROR_CHECK(rmt_config(&cfg));
-    ESP_ERROR_CHECK(rmt_driver_install(s.chan, 0, 0));
-
-    set_period(s, SAMPLE_PERIOD_US);
+static void set_period(Stepper &s, uint32_t p) {
+    if (p < MIN_PULSE_PERIOD_US) p = MIN_PULSE_PERIOD_US;
+    if (p > MAX_PULSE_PERIOD_US) p = MAX_PULSE_PERIOD_US;
+    s.period_us = p;
+    s.next_at = isr_us + p;
 }
 
-static void rmt_start(Stepper &s) {
-    // 同样用 wait=false（非阻塞），显式以 loop 模式启动，避免 loop 模式下 wait=true 的死锁。
-    rmt_write_items(s.chan, &s.item, 1, false);
-    rmt_tx_start(s.chan, true);
+static void step_start(Stepper &s) {
+    s.next_at = isr_us + s.period_us;
     s.running = true;
 }
 
-static void rmt_stop(Stepper &s) {
-    rmt_tx_stop(s.chan);
+static void step_stop(Stepper &s) {
     s.running = false;
+}
+
+static void axis_init(int i) {
+    Stepper &s = axes[i];
+    s.pin_step = PIN_STEP[i];
+    s.pin_dir = PIN_DIR[i];
+    pinMode(s.pin_step, OUTPUT);
+    digitalWrite(s.pin_step, LOW);
+    pinMode(s.pin_dir, OUTPUT);
+    digitalWrite(s.pin_dir, LOW);
+    set_period(s, SAMPLE_PERIOD_US);
 }
 
 // ---------------------- 位置控制 ----------------------
 static void move_axis(int i, long target) {
     Stepper &s = axes[i];
     // 限位互锁：锁存后只允许朝"离开限位"的方向运动；反向指令才解锁。
-    // 例：上限位(+1)触发后，只接受 target <= current 的指令；一旦收到向下指令，
-    // 先解锁再执行，避免持续顶死。
     if (s.limitLatch != 0) {
         long diff = target - s.current;
         if (s.limitLatch > 0 && diff > 0) return;   // 上限位：拒继续向上
@@ -101,7 +111,7 @@ static void move_axis(int i, long target) {
     }
     s.target = target;
     long diff = target - s.current;
-    if (diff == 0) { if (s.running) rmt_stop(s); return; }
+    if (diff == 0) { if (s.running) step_stop(s); return; }
 
     s.dir = diff > 0 ? 1 : -1;
     digitalWrite(s.pin_dir, s.dir > 0 ? HIGH : LOW);
@@ -110,28 +120,7 @@ static void move_axis(int i, long target) {
     if (p < (long)MIN_PULSE_PERIOD_US) p = MIN_PULSE_PERIOD_US;
     if (p > (long)MAX_PULSE_PERIOD_US) p = MAX_PULSE_PERIOD_US;
     set_period(s, (uint32_t)p);
-
-    if (!s.running) rmt_start(s);
-}
-
-static void update_axis(int i, uint32_t dt_us) {
-    Stepper &s = axes[i];
-    if (!s.running) return;
-    long step = (long)((float)dt_us / (float)s.period_us);
-    if (step <= 0) return;
-    if (s.dir > 0) {
-        if (s.current + step >= s.target) { s.current = s.target; rmt_stop(s); return; }
-        s.current += step;
-    } else {
-        if (s.current - step <= s.target) { s.current = s.target; rmt_stop(s); return; }
-        s.current -= step;
-    }
-    // 越近越慢
-    long diff = labs(s.target - s.current);
-    long p = diff > 0 ? (long)(SAMPLE_PERIOD_US / diff) : MAX_PULSE_PERIOD_US;
-    if (p < (long)MIN_PULSE_PERIOD_US) p = MIN_PULSE_PERIOD_US;
-    if (p > (long)MAX_PULSE_PERIOD_US) p = MAX_PULSE_PERIOD_US;
-    if (p != (long)s.period_us) set_period(s, (uint32_t)p);
+    if (!s.running) step_start(s);
 }
 
 static void enable_drivers(bool on) {
@@ -198,8 +187,12 @@ void setup() {
     enable_drivers(false);
     for (int i = 0; i < NUM_AXES; i++) {
         pinMode(PIN_LIMIT[i], INPUT_PULLUP);
-        rmt_init_axis(i);
+        axis_init(i);
     }
+    stepTimer = timerBegin(0, 80, true);          // 80MHz/80 = 1MHz
+    timerAttachInterrupt(stepTimer, &step_isr, true);
+    timerAlarmWrite(stepTimer, 10, true);         // 每 10us 一次中断
+    timerAlarmEnable(stepTimer);
 #ifdef USE_ESTOP_GPIO
     pinMode(PIN_ESTOP, INPUT_PULLUP);
 #endif
@@ -227,6 +220,11 @@ static void handle_text_cmd(const String &c) {
         Serial.printf("FW %s | axes=%d divisor=%.9f center=%ld max=%ld steps\n",
                       FW_VERSION, NUM_AXES, (double)MAP_DIVISOR,
                       CENTER_POS_STEPS, MAX_POS_STEPS);
+        for (int i = 0; i < NUM_AXES; i++) {
+            Serial.printf("[dbg] ax%d cur=%ld tgt=%ld dir=%d run=%d period=%lu\n",
+                          i, axes[i].current, axes[i].target, axes[i].dir,
+                          (int)axes[i].running, axes[i].period_us);
+        }
         Serial.printf("build: %s, watchdog=%dms, tick=%lus, 0mm=32768->%ld steps\n",
 #ifdef USE_WIFI
                       "WIFI"
@@ -248,7 +246,7 @@ static void handle_text_cmd(const String &c) {
         manual_hold_until = 0;
         selftest_active = false;   // 禁能时中止自检，避免继续空转脉冲
         enable_drivers(false); enabled = false;
-        for (int i = 0; i < NUM_AXES; i++) rmt_stop(axes[i]);
+        for (int i = 0; i < NUM_AXES; i++) step_stop(axes[i]);
         Serial.println("OK disable");
     } else if (c.startsWith("#J")) {
         // 单轴点动：#J<axis>,<steps>，steps 为相对中位的步数（1步=0.005mm）
@@ -346,7 +344,7 @@ void loop() {
     if (digitalRead(PIN_ESTOP) == LOW) {
         enable_drivers(false);
         enabled = false;
-        for (int i = 0; i < NUM_AXES; i++) rmt_stop(axes[i]);
+        for (int i = 0; i < NUM_AXES; i++) step_stop(axes[i]);
     }
 #endif
 
@@ -356,7 +354,7 @@ void loop() {
             // 触发瞬间运动方向即限位端：dir>0=上限位, dir<0=下限位
             axes[i].limitLatch = (axes[i].dir > 0) ? 1 : -1;
             axes[i].target = axes[i].current;   // 同步影子位置，避免累积误差
-            rmt_stop(axes[i]);
+            step_stop(axes[i]);
         }
     }
 
@@ -364,7 +362,6 @@ void loop() {
     unsigned long now = micros();
     uint32_t dt = (uint32_t)(now - last_tick);
     if (dt >= SAMPLE_PERIOD_US) {
-        for (int i = 0; i < NUM_AXES; i++) update_axis(i, dt);
         last_tick = now;
     }
 
