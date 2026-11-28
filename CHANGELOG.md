@@ -3,6 +3,11 @@
 > 按时间倒序记录重要改动。当前状态见 `STATUS.md`，系统地图见 `SYSTEM_OVERVIEW.md`。
 
 ## 2026-11-27 23:20 工作流修正
+## 2026-11-28 22:34 监控录制/验证收尾
+
+- 监控模式 Web 录制按钮现在保存 `output/autonomous_log.csv`（t + cur0..5 + tgt0..5 + 限位/锁存/急停/使能）。
+- `run.sh verify` 覆盖全部 104 项测试（含自主 WiFi 端到端）；preflight 12 项全绿。
+
 ## 2026-11-28 22:15 自主WiFi端到端验证
 
 - 新增 `tools/virtual_esp32.py`：用编译后的 C++ `autopilot.h` 在主机模拟

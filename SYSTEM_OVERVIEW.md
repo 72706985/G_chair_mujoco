@@ -84,7 +84,8 @@ cd sim
 |---|---|
 | `G_chair_gta5/` | GTA5 mod（ScriptHookV + SHVDN）发 UDP（`README.md`） |
 | `G_chair_esp32/` | ESP32-S3 固件（`INTEGRATION.md` 总方案、`MINIMAL_SETUP.md` 最小配置、`POWERON_CHECKLIST.md` 上电步骤、`BOARD_SPEC.md` 画板规格、`WIFI_MODE.md` WiFi 模式） |
-| `G_chair_hw/` | 串口桥接（`README.md`）、调试面板（`DEBUG_PANEL.md`） |
+| `G_chair_hw/` | 串口桥接（`README.md`）、调试面板（`DEBUG_PANEL.md`）、实物映射（`HARDWARE_MAP.md`） |
+| `G_chair_esp32/AUTOPILOT_WIFI.md` | **ESP32 自主 WiFi 模式**：游戏机直连板子、上位机只监控 |
 
 ### 双机 / 参考
 | 文件 | 说明 |
