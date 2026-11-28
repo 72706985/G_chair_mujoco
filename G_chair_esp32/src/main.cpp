@@ -132,6 +132,15 @@ static void move_axis(int i, long target) {
 }
 
 
+static long neutral_steps(int i) {
+#ifdef USE_WIFI
+    return CENTER_POS_STEPS + neutralOffset[i];
+#else
+    (void)i;
+    return CENTER_POS_STEPS;
+#endif
+}
+
 static void enable_drivers(bool on) {
 #if ENABLE_ACTIVE_LOW
     digitalWrite(PIN_ENABLE, on ? LOW : HIGH);
@@ -345,14 +354,15 @@ void handle_text_cmd(const String &c) {
             if (axis >= 0 && axis < NUM_AXES) {
                 enable_drivers(true); enabled = true;
                 axes[axis].limitLatch = 0;   // 手动 jog 先清锁存
-                long target = CENTER_POS_STEPS + steps;
+                long base = neutral_steps(axis);
+                long target = base + steps;
                 target = max(0L, min((long)MAX_POS_STEPS, target));
                 move_axis(axis, target);
                 // 无上位机帧时，看门狗会在500ms后回中位；手动点动期间暂缓，
                 // 最多保持10s（安全上限），收到上位机帧/#N/#D 立即退出。
                 manual_hold_until = millis() + 10000UL;
                 Serial.printf("OK jog axis%d -> %ld steps (%.2fmm)\n",
-                              axis, target, (target - CENTER_POS_STEPS) * 0.005);
+                              axis, target, (target - base) * 0.005);
             } else {
                 Serial.println("ERR axis 0..5");
             }
@@ -368,7 +378,7 @@ void handle_text_cmd(const String &c) {
         selftest_phase = 0;
         selftest_t = millis();
         for (int i = 0; i < NUM_AXES; i++) axes[i].limitLatch = 0;  // 自检从干净状态开始
-        move_axis(0, CENTER_POS_STEPS + 300);
+        move_axis(0, neutral_steps(0) + 300);
         Serial.println("OK selftest started (non-blocking)");
     }
 }
@@ -381,7 +391,7 @@ static void selftest_loop() {
     if (now - selftest_t < 300) return;
     selftest_t = now;
     if (selftest_phase == 0) {
-        move_axis(selftest_axis, CENTER_POS_STEPS);   // 回中
+        move_axis(selftest_axis, neutral_steps(selftest_axis));   // 回中
         selftest_phase = 1;
     } else {
         selftest_axis++;
@@ -389,7 +399,7 @@ static void selftest_loop() {
             selftest_active = false;
             Serial.println("OK selftest done");
         } else {
-            move_axis(selftest_axis, CENTER_POS_STEPS + 300);
+            move_axis(selftest_axis, neutral_steps(selftest_axis) + 300);
             selftest_phase = 0;
         }
     }
