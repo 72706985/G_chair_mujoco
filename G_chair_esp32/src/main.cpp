@@ -162,8 +162,10 @@ void parse_byte(uint8_t b) {   // wifi_udp.h 在 USE_WIFI 模式下 extern 引�
         } else { header_count = 0; byte_idx = 0; }
         return;
     }
-    if (byte_idx % 2 == 0) acc = (uint16_t)b << 8;
-    else {
+    if (byte_idx % 2 == 0) {
+        acc = (uint16_t)b << 8;
+        byte_idx++;                       // 高字节也要推进索引
+    } else {
         acc |= b;
         frame[byte_idx / 2] = acc;
         byte_idx++;

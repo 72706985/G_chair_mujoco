@@ -32,7 +32,7 @@ static const uint8_t PIN_STEP[NUM_AXES] = { 4, 5, 6, 7, 15, 16 };
 static const uint8_t PIN_DIR[NUM_AXES]  = { 17, 18, 8, 9, 10, 11 };
 static const uint8_t PIN_LIMIT[NUM_AXES] = { 13, 14, 21, 47, 48, 38 };
 #define PIN_ENABLE          12
-#define ENABLE_ACTIVE_LOW   1           // 驱动器低电平使能
+#define ENABLE_ACTIVE_LOW   0           // 驱动器低电平使能
 
 // ==================== 安全 ====================
 #define WATCHDOG_MS         500         // 超过该时间无有效帧 -> 回中位
