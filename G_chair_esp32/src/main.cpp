@@ -13,6 +13,8 @@
 #include <Arduino.h>
 #include "config.h"
 #ifdef USE_WIFI
+#include <Preferences.h>
+#include "autopilot.h"
 #include "wifi_udp.h"
 #endif
 
@@ -35,6 +37,12 @@ struct Stepper {
 };
 
 static Stepper axes[NUM_AXES];
+#ifdef USE_WIFI
+static Preferences nvs;
+static long neutralOffset[NUM_AXES] = {0};   // 逐缸中位偏移(步)，NVS 保存
+static long lastCmdSteps[NUM_AXES];
+static bool autopilotOn = false;
+#endif
 static volatile uint32_t isr_us = 0;
 static hw_timer_t *stepTimer = nullptr;
 
@@ -123,6 +131,7 @@ static void move_axis(int i, long target) {
     if (!s.running) step_start(s);
 }
 
+
 static void enable_drivers(bool on) {
 #if ENABLE_ACTIVE_LOW
     digitalWrite(PIN_ENABLE, on ? LOW : HIGH);
@@ -134,7 +143,12 @@ static void enable_drivers(bool on) {
 static void go_neutral() {
     for (int i = 0; i < NUM_AXES; i++) {
         axes[i].limitLatch = 0;   // 回中位时清除限位锁存，允许自由运动
+#ifdef USE_WIFI
+        move_axis(i, CENTER_POS_STEPS + neutralOffset[i]);
+        lastCmdSteps[i] = CENTER_POS_STEPS + neutralOffset[i];
+#else
         move_axis(i, CENTER_POS_STEPS);
+#endif
     }
 }
 
@@ -145,6 +159,31 @@ static uint16_t acc = 0;
 static unsigned long last_frame_ms = 0;
 static unsigned long manual_hold_until = 0;  // #J 手动点动保持截止时间(10s上限)
 static bool enabled = false;
+
+#ifdef USE_WIFI
+// 自主模式输出：0mm=机械中位；叠加逐缸零位偏移；限速 440步/20ms=110mm/s
+void wifi_autopilot_apply(float disp_mm[NUM_AXES]) {
+    for (int i = 0; i < NUM_AXES; i++) {
+        long target = CENTER_POS_STEPS + neutralOffset[i]
+                    + (long)lroundf(disp_mm[i] / 0.005f);
+        target = max(0L, min((long)MAX_POS_STEPS, target));
+        long delta = target - lastCmdSteps[i];
+        delta = max(-440L, min(440L, delta));
+        lastCmdSteps[i] += delta;
+        move_axis(i, lastCmdSteps[i]);
+    }
+    if (!enabled) { enable_drivers(true); enabled = true; }
+}
+
+bool wifi_autopilot_is_on() { return autopilotOn; }
+
+void wifi_autopilot_tick(float ax, float az, float ay, float ry, float dt) {
+    if (!autopilotOn) return;
+    float disp[NUM_AXES];
+    AutoPilot::update(ax, az, ay, ry, dt, disp);
+    wifi_autopilot_apply(disp);
+}
+#endif
 
 void parse_byte(uint8_t b) {   // wifi_udp.h 在 USE_WIFI 模式下 extern 引用
     // 失步自恢复：若已收到帧头但超过 100ms 未凑满一帧，清零状态重新找帧头。
@@ -185,6 +224,13 @@ void parse_byte(uint8_t b) {   // wifi_udp.h 在 USE_WIFI 模式下 extern 引�
 
 void setup() {
     Serial.begin(SERIAL_BAUD);
+#ifdef USE_WIFI
+    nvs.begin("gchair", false);
+    for (int i = 0; i < NUM_AXES; i++) {
+        neutralOffset[i] = nvs.getLong(("z" + String(i)).c_str(), 0);
+        lastCmdSteps[i] = CENTER_POS_STEPS + neutralOffset[i];
+    }
+#endif
     pinMode(PIN_ENABLE, OUTPUT);
     enable_drivers(false);
     for (int i = 0; i < NUM_AXES; i++) {
@@ -213,11 +259,14 @@ static bool cmd_reading = false;   // '#' 起始的文本命令行状态
 static bool selftest_active = false;
 static int selftest_axis = 0, selftest_phase = 0;
 static unsigned long selftest_t = 0;
-static void handle_text_cmd(const String &c) {
+void handle_text_cmd(const String &c) {
     if (c == "#H") {
         Serial.println("CMD: #T=selftest  #N=neutral  #E=enable  #D=disable");
         Serial.println("     #J<axis>,<steps> e.g. #J0,300 (=+1.5mm on axis0)");
         Serial.println("     #V=version/build info");
+#ifdef USE_WIFI
+        Serial.println("WiFi: #A=autopilot on  #B=hold  #Z<axis>,<steps>  #ZS=save");
+#endif
     } else if (c == "#V") {
         Serial.printf("FW %s | axes=%d divisor=%.9f center=%ld max=%ld steps\n",
                       FW_VERSION, NUM_AXES, (double)MAP_DIVISOR,
@@ -236,6 +285,30 @@ static void handle_text_cmd(const String &c) {
                       "SERIAL"
 #endif
                       , WATCHDOG_MS, SAMPLE_PERIOD_US, CENTER_POS_STEPS);
+#ifdef USE_WIFI
+    } else if (c == "#A") {
+        AutoPilot::reset();
+        autopilotOn = true;
+        enable_drivers(true); enabled = true;
+        Serial.println("OK autopilot ON");
+    } else if (c == "#B") {
+        autopilotOn = false;
+        Serial.println("OK autopilot HOLD");
+    } else if (c == "#ZS") {
+        for (int i = 0; i < NUM_AXES; i++)
+            nvs.putLong(("z" + String(i)).c_str(), neutralOffset[i]);
+        Serial.println("OK neutral offsets saved");
+    } else if (c.startsWith("#Z")) {
+        int comma = c.indexOf(',');
+        if (comma > 2) {
+            int axis = c.substring(2, comma).toInt();
+            long off = c.substring(comma + 1).toInt();
+            if (axis >= 0 && axis < NUM_AXES) {
+                neutralOffset[axis] = off;
+                Serial.printf("OK axis%d neutral offset=%ld steps\n", axis, off);
+            } else Serial.println("ERR axis 0..5");
+        } else Serial.println("ERR format #Z<axis>,<steps>");
+#endif
     } else if (c == "#N") {
         manual_hold_until = 0;
         enable_drivers(true); enabled = true;
@@ -402,6 +475,9 @@ void loop() {
 #ifdef USE_ESTOP_GPIO
         n += snprintf(buf + n, sizeof(buf) - n, ",%u",
                       (unsigned)(digitalRead(PIN_ESTOP) == LOW ? 1 : 0));
+#endif
+#ifdef USE_WIFI
+        n += snprintf(buf + n, sizeof(buf) - n, ",A%d", (int)(autopilotOn ? 1 : 0));
 #endif
         // 限位锁存掩码（末字段，L前缀与旧 estop 字段区分；旧解析器只读前15字段，兼容）
         n += snprintf(buf + n, sizeof(buf) - n, ",L%u", (unsigned)latchMask);

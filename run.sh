@@ -10,7 +10,8 @@ usage() {
   echo ""
   echo "  host-sim     启动上位机(仿真模式，MuJoCo)  [默认 --mock 可加在后面]"
   echo "  host-real    启动上位机(实机模式，USB串口)"
-  echo "  host-wifi    启动上位机(实机模式，WiFi UDP)"
+  echo "  host-wifi    启动上位机(实机模式，WiFi UDP)
+  monitor      只监控ESP32状态并下发指令(--esp32-ip <IP>)"
   echo "  panel        启动独立调试面板(手动姿态测试)"
   echo "  test         运行全链路回归测试"
   echo "  test-robust  运行健壮性测试(断流/异常/边界/长跑/掉线/停滞)"
@@ -52,6 +53,9 @@ case "$CMD" in
     ;;
   host-wifi)
     exec "$PY" "$HERE/host_app.py" --mode real --output wifi "$@"
+    ;;
+  monitor)
+    exec "$PY" "$HERE/host_app.py" --mode monitor "$@"
     ;;
   panel)
     exec "$PY" "$HERE/G_chair_hw/debug_panel.py" "$@"

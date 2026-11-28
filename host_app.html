@@ -30,6 +30,18 @@
 <div class="row">
   <div class="card" style="flex:1;min-width:250px">
     <h2>状态</h2><div id="status"></div>
+  <div class="legend" style="margin-top:6px">
+    <b>ESP32 自主模式</b>（需 <code>--mode monitor</code>）：游戏机直发 ESP32 的 4124 口，本页只监控/发指令。
+    <button onclick="esp32('#A')">▶ 自主开</button>
+    <button onclick="esp32('#B')">■ 保持</button>
+    <button onclick="esp32('#N')">↕ 回中</button>
+    <button onclick="esp32('#ZS')">💾 存零位</button>
+    <br>逐缸零位(步, cyl0右后…cyl5右中):
+    <input type="text" id="z0" value="0" size="4"><input type="text" id="z1" value="0" size="4">
+    <input type="text" id="z2" value="0" size="4"><input type="text" id="z3" value="0" size="4">
+    <input type="text" id="z4" value="0" size="4"><input type="text" id="z5" value="0" size="4">
+    <button onclick="sendZero()">下发零位</button>
+  </div>
   </div>
   <div class="card" style="flex:2;min-width:430px">
     <h2>6 缸位移曲线 (mm) 实线=实际 / 虚线=目标</h2>
@@ -66,6 +78,7 @@
   <button onclick="cmd('preset',{name:'yaw_l'})">左转</button>
   <button onclick="cmd('preset',{name:'yaw_r'})">右转</button>
   <button class="warn" onclick="cmd('estop')" style="margin-left:12px">⛔ 急停回中</button>
+  <button onclick="cmd('neutral_all')" style="background:#374151">全缸回中位</button>
   <button onclick="cmd('release')" style="background:#374151;margin-left:8px">恢复遥测控制</button>
   <div class="legend">手动指令会保持直到点"恢复遥测控制"；急停=保持中位。行程±95mm</div>
   <div style="margin-top:8px;font-size:12px;color:#c9ced6">自定义6缸位移(mm) — 顺序: 右后/左后/左中/左前/右前/右中:
@@ -102,6 +115,11 @@ function conn(){
 }
 conn();
 function cmd(c,extra){if(ws&&ws.readyState===1)ws.send(JSON.stringify(Object.assign({cmd:c},extra||{})));}
+function esp32(text){cmd('esp32_cmd',{text:text});}
+function sendZero(){
+  const z=[];for(let i=0;i<6;i++)z.push(parseInt(document.getElementById('z'+i).value)||0);
+  z.forEach((v,i)=>esp32('#Z'+i+','+v));
+}
 function manualVals(){
   const disp=[];
   for(let i=0;i<6;i++) disp.push(parseFloat(document.getElementById('c'+i).value)||0);

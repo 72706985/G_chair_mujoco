@@ -110,6 +110,7 @@ def zero_telemetry():
 # ---------------- 串口输出 + 状态回传 ----------------
 ser = None
 wifi_sock = None
+monitor_sock = None
 _rx_buf = b''
 
 
@@ -308,7 +309,13 @@ async def ws_handler(websocket):
             except Exception:
                 continue
             cmd = d.get('cmd')
-            if cmd == 'param':
+            if cmd == 'esp32_cmd':
+                text = str(d.get('text', '')).strip()
+                if text and monitor_sock is not None:
+                    monitor_sock.sendto((text + '\n').encode(),
+                                        (state.get('esp32_ip', '192.168.1.50'),
+                                         state.get('esp32_udp', 4125)))
+            elif cmd == 'param':
                 with _state_lock:
                     gains = {k: d[k] for k in ('roll', 'pitch', 'yaw', 'sway',
                                                'surge', 'heave') if k in d}
@@ -378,7 +385,7 @@ async def ws_handler(websocket):
                             state['zero_mm'] = vals
                             state['manual_disp'] = None   # 保存后回到新中位，避免叠加跳变
                         save_zero(vals)
-            elif cmd == 'estop':
+            elif cmd in ('estop', 'neutral_all'):
                 with _state_lock:
                     state['manual_disp'] = [0] * 6
                     state['recover_from'] = None
@@ -459,10 +466,19 @@ def load_tuning():
 
 
 async def main_async(args):
-    global ser, wifi_sock, motion_ref, HTTP_PORT
+    global ser, wifi_sock, motion_ref, HTTP_PORT, monitor_sock
     HTTP_PORT = args.port
     with _state_lock:
         state['mode'] = args.mode
+    if args.mode == 'monitor':
+        monitor_sock = socket.socket(socket.AF_INET, socket.SOCK_DGRAM)
+        with _state_lock:
+            state['esp32_ip'] = args.esp32_ip
+            state['esp32_udp'] = args.esp32_udp
+        threading.Thread(target=wifi_status_rx_loop,
+                         args=(args.esp32_udp,), daemon=True).start()
+        print('[monitor] 只接收 :%d 状态，指令发往 %s' %
+              (args.esp32_udp, args.esp32_ip))
 
     if args.output == 'wifi':
         wifi_sock = socket.socket(socket.AF_INET, socket.SOCK_DGRAM)
@@ -593,7 +609,8 @@ def self_check(args):
 
 def main():
     ap = argparse.ArgumentParser(description='G_chair 一键上位机')
-    ap.add_argument('--mode', choices=['real', 'sim'], default='sim')
+    ap.add_argument('--mode', choices=['real', 'sim', 'monitor'], default='sim',
+                    help='monitor=只接收ESP32状态并发送指令，不驱动遥测')
     ap.add_argument('--host', default='0.0.0.0')
     ap.add_argument('--udp-port', type=int, default=4124)
     ap.add_argument('--serial', default=None)
