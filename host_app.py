@@ -376,6 +376,7 @@ async def ws_handler(websocket):
                                                for v in vals):
                         with _state_lock:
                             state['zero_mm'] = vals
+                            state['manual_disp'] = None   # 保存后回到新中位，避免叠加跳变
                         save_zero(vals)
             elif cmd == 'estop':
                 with _state_lock:
