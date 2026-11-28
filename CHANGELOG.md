@@ -3,6 +3,14 @@
 > 按时间倒序记录重要改动。当前状态见 `STATUS.md`，系统地图见 `SYSTEM_OVERVIEW.md`。
 
 ## 2026-11-27 23:20 工作流修正
+## 2026-11-28 21:40 自主算法跨语言验证
+
+- 把 ESP32 C++ `autopilot.h`（低通/映射/洗出/IK）在主机端用 stub 编译，
+  与上位机 `MotionPipeline` 对 400 帧真实 GTA5 遥测逐帧比较：
+  **最大误差 0.000098mm、平均 0.000038mm**。
+- 新增 `tests/test_autopilot_parity.py`（4 PASS）、`run.sh test-ap`、preflight 检查。
+- 自动化测试总数 92 PASS；preflight 11 项全绿。
+
 ## 2026-11-28 15:18 真实硬件验证
 
 - 两块 Arduino Mega2560（CH340）实测确认：老 4 轴固件，通道映射

@@ -51,6 +51,11 @@ def main():
     line = [l for l in out.splitlines() if '结果:' in l]
     checks.append(('Web/WS接口测试', ok, line[-1] if line else '无输出'))
 
+    # 2c2. ESP32 C++ 自主算法与 Python 管线一致性
+    ok, out = run([PY, 'tests/test_autopilot_parity.py'])
+    line = [l for l in out.splitlines() if '结果:' in l]
+    checks.append(('C++/Python算法一致性', ok, line[-1] if line else '无输出'))
+
     # 2d. Web 界面运行时渲染检查（需 node，缺失则跳过）
     import shutil
     if shutil.which('node'):

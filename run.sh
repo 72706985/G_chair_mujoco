@@ -16,7 +16,8 @@ usage() {
   echo "  test         运行全链路回归测试"
   echo "  test-robust  运行健壮性测试(断流/异常/边界/长跑/掉线/停滞)"
   echo "  test-proto   运行协议/换算一致性测试(中位精度/帧格式/状态帧兼容/日志分析)"
-  echo "  test-web     运行 Web/WS 接口测试(手动/调参/录制/WiFi状态帧)"
+  echo "  test-web     运行 Web/WS 接口测试(手动/调参/录制/WiFi状态帧)
+  test-ap      ESP32 C++自主算法 vs Python管线一致性(需g++)"
   echo "  verify       一键全量验证(测试+自检+校验+三版固件编译)"
   echo "  report       全量验证并存成带时间戳的报告文件"
   echo "  doctor       环境诊断(依赖/串口/ADB/GitHub DNS)
@@ -72,6 +73,9 @@ case "$CMD" in
   test-web)
     exec "$PY" "$HERE/tests/test_web.py"
     ;;
+  test-ap)
+    exec "$PY" "$HERE/tests/test_autopilot_parity.py"
+    ;;
   record)
     exec "$PY" "$HERE/G_chair_mujoco/capture_raw.py" "${1:-60}" "${2:-}"
     ;;
@@ -114,6 +118,7 @@ case "$CMD" in
     echo "[健壮性测试]"; "$PY" "$HERE/tests/test_robustness.py" | tail -3
     echo "[协议换算测试]"; "$PY" "$HERE/tests/test_protocol.py" | tail -3
     echo "[Web接口测试]"; "$PY" "$HERE/tests/test_web.py" | tail -3
+    echo "[算法一致性测试]"; "$PY" "$HERE/tests/test_autopilot_parity.py" | tail -3
     echo "[上位机自检]"; "$PY" "$HERE/host_app.py" --check
     echo "[固件逻辑仿真]"; "$PY" "$HERE/G_chair_esp32/tests/firmware_sim.py" | tail -4
     echo "[MuJoCo校验]"; (cd "$HERE/G_chair_mujoco" && "$PY" sim.py --validate 2>&1 | grep "结论:")
