@@ -257,6 +257,7 @@ def main():
           fmt.startswith('$') and fmt.count('%ld') == 12
           and fmt.count('%u') == 3 and ',L%u' in main_cpp
           and bool(ver) and 'c == "#V"' in main_cpp
+          and 'manual_hold_until = millis() + 10000UL' in main_cpp
           and 'cmd_buf = "#"' in main_cpp and 'cmd_reading' in main_cpp
           and 'byte_idx++;                       // 高字节也要推进索引' in main_cpp,
           'cur/tgt 12 + limit/en/wd 3 + L锁存 + #命令前缀, FW=%s'

@@ -212,7 +212,12 @@ void parse_byte(uint8_t b) {   // wifi_udp.h 在 USE_WIFI 模式下 extern 引�
         if (byte_idx >= NUM_AXES * 2) {
             for (int i = 0; i < NUM_AXES; i++) {
                 long target = (long)(frame[i] / MAP_DIVISOR);
+#ifdef USE_WIFI
+                target += neutralOffset[i];   // WiFi 模式：叠加已保存的逐缸零位
+                lastCmdSteps[i] = target;
+#endif
                 if (target > MAX_POS_STEPS) target = MAX_POS_STEPS;
+                if (target < 0) target = 0;
                 move_axis(i, target);
             }
             last_frame_ms = millis();
@@ -290,11 +295,13 @@ void handle_text_cmd(const String &c) {
     } else if (c == "#A") {
         AutoPilot::reset();
         autopilotOn = true;
+        manual_hold_until = 0;
         enable_drivers(true); enabled = true;
         Serial.println("OK autopilot ON");
     } else if (c == "#B") {
         autopilotOn = false;
-        Serial.println("OK autopilot HOLD");
+        manual_hold_until = millis() + 10000UL;   // 有界保持10s，之后看门狗回中
+        Serial.println("OK autopilot HOLD (10s, then watchdog neutral)");
     } else if (c == "#ZS") {
         for (int i = 0; i < NUM_AXES; i++)
             nvs.putLong(("z" + String(i)).c_str(), neutralOffset[i]);
