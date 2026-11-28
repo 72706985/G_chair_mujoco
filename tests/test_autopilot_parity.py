@@ -77,6 +77,36 @@ def main():
     check('位移误差<0.01mm', err.max() < 0.01,
           '最大 %.6fmm 平均 %.6fmm' % (err.max(), err.mean()))
 
+    # 压力测试：带尖峰的随机遥测，验证限速器在各种输入下都一致
+    rng = np.random.default_rng(20261129)
+    stress_in = rng.normal(0, 0.5, (300, 4))
+    stress_in[::37, 0] = 3.0    # 周期性横向尖峰
+    stress_in[::53, 1] = -2.5   # 周期性纵向尖峰
+    sinp = '\n'.join('%.6f %.6f %.6f %.6f' % tuple(x) for x in stress_in) + '\n'
+    with tempfile.TemporaryDirectory() as td2s:
+        exe_s = os.path.join(td2s, 'autopilot_test')
+        subprocess.run([
+            compiler, '-O2', '-I' + os.path.join(FW, 'tests', 'host_stub'),
+            '-I' + os.path.join(FW, 'src'),
+            os.path.join(FW, 'tests', 'autopilot_host.cpp'), '-o', exe_s],
+            capture_output=True, text=True, check=True)
+        sout = subprocess.run([exe_s], input=sinp, text=True,
+                              capture_output=True, check=True).stdout
+    scpp = np.array([[float(v) for v in l.split()]
+                     for l in sout.strip().split('\n')])
+    msp = MotionPipeline()
+    spy = np.array([msp.pose_and_disp(
+        {k: float(tele[k]) for k in TELEMETRY_CHANNELS}, 0.02)[1]
+        for tele in [dict(zip(TELEMETRY_CHANNELS,
+                              np.array([x[0], x[1], x[2], 0, 0, 0, x[3]] +
+                                       [0] * 18)))
+                     for x in stress_in]])
+    serr = np.abs(scpp - spy)
+    # C++ 用 float32、Python 用 float64；尖峰放大后约 0.1mm 的浮点差属正常
+    check('尖峰压力误差<0.2mm', serr.max() < 0.2,
+          '最大 %.6fmm; C++单帧最大 %.2fmm'
+          % (serr.max(), np.abs(np.diff(scpp, axis=0)).max()))
+
     # UDP 遥测文本解析：正常 / 逗号 / 缺通道 / NaN
     with tempfile.TemporaryDirectory() as td2:
         exe2 = os.path.join(td2, 'parse_test')
