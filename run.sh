@@ -29,8 +29,9 @@ usage() {
   echo "  preflight    上实机前 GO/NO-GO 检查汇总 + 人工清单"
   echo "  deploy-board 推送最新视觉节点到 RK3566 (需 ADB 连接)"
   echo "  record       录制原始 UDP 遥测到 CSV (第2参数为秒数, 默认60)"
-  echo "  analyze      分析录制日志, 给调参建议 (第2参数为csv路径)
-  replay-analyze 原始遥测→运行日志(回放映射管线), 供 analyze 使用
+  echo "  analyze      分析录制日志, 给调参建议 (第2参数为csv路径)"
+  echo "  analyze-auto 分析自主WiFi录制的 autonomous_log.csv"
+  echo "  replay-analyze 原始遥测→运行日志(回放映射管线), 供 analyze 使用
   replay-dual     GTA5遥测→老双Mega帧(默认离线预览; --serial才发送)
   live-web       双Mega实时控制网页(需root串口权限: sudo ./run.sh live-web)"
   echo "  build        编译 ESP32 固件(串口/WiFi/急停三版)
@@ -86,6 +87,9 @@ case "$CMD" in
     ;;
   analyze)
     exec "$PY" "$HERE/tools/analyze_run.py" "$@"
+    ;;
+  analyze-auto)
+    exec "$PY" "$HERE/tools/analyze_autonomous.py" "$@"
     ;;
   replay-analyze)
     exec "$PY" "$HERE/tools/replay_and_log.py" "$@"
