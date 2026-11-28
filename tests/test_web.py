@@ -164,6 +164,38 @@ def main():
         except Exception:
             proc2.kill()
 
+    # monitor 模式：只收状态、发指令
+    mport = PORT + 30
+    proc3 = subprocess.Popen([PY, os.path.join(ROOT, 'host_app.py'),
+                              '--mode', 'monitor', '--esp32-ip', '127.0.0.1',
+                              '--esp32-udp', str(PORT + 40), '--port', str(mport)],
+                             stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL,
+                             cwd=ROOT, env=env)
+    try:
+        time.sleep(3)
+        sk = socket.socket(socket.AF_INET, socket.SOCK_DGRAM)
+        frame = ('$' + ','.join(['19200'] * 12) + ',0,1,0,A1,L0')
+        sk.sendto(frame.encode(), ('127.0.0.1', PORT + 40))
+
+        async def tm():
+            import websockets
+            async with websockets.connect('ws://localhost:%d' % (mport + 1)) as ws:
+                for _ in range(20):
+                    s = json.loads(await asyncio.wait_for(ws.recv(), 3))
+                    if s['hw']['frames'] > 0:
+                        return s
+            return None
+        import asyncio
+        ms = asyncio.run(tm())
+        check('monitor模式收状态', ms is not None and ms['mode'] == 'monitor'
+              and ms['connected'] is True and ms['hw']['frames'] > 0)
+    finally:
+        proc3.terminate()
+        try:
+            proc3.wait(timeout=3)
+        except Exception:
+            proc3.kill()
+
     shutil.rmtree(tmpdir, ignore_errors=True)
 
     print('\n' + '=' * 50)
