@@ -77,6 +77,32 @@ def main():
     check('位移误差<0.01mm', err.max() < 0.01,
           '最大 %.6fmm 平均 %.6fmm' % (err.max(), err.mean()))
 
+    # UDP 遥测文本解析：正常 / 逗号 / 缺通道 / NaN
+    with tempfile.TemporaryDirectory() as td2:
+        exe2 = os.path.join(td2, 'parse_test')
+        r2 = subprocess.run([
+            compiler, '-O2', '-I' + os.path.join(FW, 'tests', 'host_stub'),
+            '-I' + os.path.join(FW, 'src'),
+            os.path.join(FW, 'tests', 'autopilot_parse_host.cpp'), '-o', exe2],
+            capture_output=True, text=True)
+        check('解析测试编译', r2.returncode == 0, r2.stderr.strip()[:120])
+        vals = ['0'] * 25
+        vals[0] = '0.5'; vals[1] = '-0.25'; vals[2] = '0.1'; vals[6] = '1.2'
+        good = ' '.join(vals)
+        lines = [good, good.replace(' ', ','), ' '.join(vals[:20]),
+                 good.replace('0.5', 'nan', 1)]
+        out2 = subprocess.run([exe2], input='\n'.join(lines) + '\n',
+                              text=True, capture_output=True)
+        rows = [l.split() for l in out2.stdout.strip().split('\n')]
+        check('遥测解析正常/逗号', len(rows) >= 2
+              and rows[0][0] == '1' and rows[1][0] == '1'
+              and abs(float(rows[0][1]) - 0.5) < 1e-4
+              and abs(float(rows[1][4]) - 1.2) < 1e-4,
+              str(rows[:2]))
+        check('缺通道/NaN被拒', len(rows) >= 4
+              and rows[2][0] == '0' and rows[3][0] == '0',
+              str(rows[2:4]))
+
     print('\n' + '=' * 56)
     print('结果: %d PASS, %d FAIL' % (PASS, FAIL))
     print('=' * 56)

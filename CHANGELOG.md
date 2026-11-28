@@ -8,7 +8,7 @@
 - 把 ESP32 C++ `autopilot.h`（低通/映射/洗出/IK）在主机端用 stub 编译，
   与上位机 `MotionPipeline` 对 400 帧真实 GTA5 遥测逐帧比较：
   **最大误差 0.000098mm、平均 0.000038mm**。
-- 新增 `tests/test_autopilot_parity.py`（4 PASS）、`run.sh test-ap`、preflight 检查。
+- 新增 `tests/test_autopilot_parity.py`（7 PASS）、`run.sh test-ap`、preflight 检查。
 - 自动化测试总数 92 PASS；preflight 11 项全绿。
 
 ## 2026-11-28 15:18 真实硬件验证
