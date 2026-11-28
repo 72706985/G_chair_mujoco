@@ -68,7 +68,7 @@
   <button class="warn" onclick="cmd('estop')" style="margin-left:12px">⛔ 急停回中</button>
   <button onclick="cmd('release')" style="background:#374151;margin-left:8px">恢复遥测控制</button>
   <div class="legend">手动指令会保持直到点"恢复遥测控制"；急停=保持中位。行程±95mm</div>
-  <div style="margin-top:8px;font-size:12px;color:#c9ced6">自定义6缸位移(mm):
+  <div style="margin-top:8px;font-size:12px;color:#c9ced6">自定义6缸位移(mm) — 顺序: 右后/左后/左中/左前/右前/右中:
     <input type="number" id="c0" value="0" min="-95" max="95" style="width:52px">
     <input type="number" id="c1" value="0" min="-95" max="95" style="width:52px">
     <input type="number" id="c2" value="0" min="-95" max="95" style="width:52px">
@@ -76,6 +76,8 @@
     <input type="number" id="c4" value="0" min="-95" max="95" style="width:52px">
     <input type="number" id="c5" value="0" min="-95" max="95" style="width:52px">
     <button onclick="sendManual()">发送并保持</button>
+    <button onclick="cmd('zero_set',{zero:manualVals()})" style="background:#374151">以此姿态为中位</button>
+    <div class="legend" id="zerov">当前中位偏移: 0 0 0 0 0 0 mm（已保存到 output/esp32_zero.json）</div>
   </div>
 </div>
 
@@ -99,11 +101,12 @@ function conn(){
 }
 conn();
 function cmd(c,extra){if(ws&&ws.readyState===1)ws.send(JSON.stringify(Object.assign({cmd:c},extra||{})));}
-function sendManual(){
+function manualVals(){
   const disp=[];
   for(let i=0;i<6;i++) disp.push(parseFloat(document.getElementById('c'+i).value)||0);
-  cmd('manual_mm',{disp});
+  return disp;
 }
+function sendManual(){cmd('manual_mm',{disp:manualVals()});}
 
 function applyParams(){sendParamDirect();}
 function sendParamDirect(){
@@ -193,6 +196,8 @@ function update(s){
   draw();
   const mx=Math.max(...s.speed);
   document.getElementById('speedInfo').innerHTML='最大缸速 <span class="'+(mx>128?'bad':'ok')+'">'+mx.toFixed(0)+'</span> mm/s (上限128)';
+  const z=s.zero_mm||[0,0,0,0,0,0];
+  document.getElementById('zerov').textContent='当前中位偏移: '+z.map(x=>x.toFixed(1)).join(' ')+' mm';
   // 同步滑块显示
   if(s.params){
     document.getElementById('lpfv').textContent=s.params.lpf.toFixed(2);

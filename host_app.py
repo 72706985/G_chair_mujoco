@@ -38,6 +38,25 @@ from G_chair_sim.config import TELEMETRY_CHANNELS, SIM
 
 DT = SIM['dt']
 
+ZERO_FILE = os.path.join(HERE, 'output', 'esp32_zero.json')
+
+
+def load_zero():
+    try:
+        z = json.load(open(ZERO_FILE))
+        if isinstance(z, list) and len(z) == 6:
+            return [float(x) for x in z]
+    except Exception:
+        pass
+    return [0.0] * 6
+
+
+def save_zero(z):
+    os.makedirs(os.path.dirname(ZERO_FILE), exist_ok=True)
+    json.dump([float(x) for x in z], open(ZERO_FILE, 'w'), indent=2)
+
+
+
 # ---------------- 全局状态 ----------------
 state = {
     'mode': 'sim', 'connected': False, 't0': time.time(),
@@ -54,6 +73,7 @@ state = {
     'recording': False,
     'manual_disp': None,   # 手动测试：设为 [6缸位移mm] 时绕过映射直接输出
     'recover_from': None,  # 恢复遥测时的起始缸位移，用于限速回接避免跳变
+    'zero_mm': load_zero(),  # 逐缸中位偏移(mm)，补偿机械零位不一致
 }
 _state_lock = threading.Lock()
 _rec_log = []
@@ -223,10 +243,12 @@ def pipeline_loop(args, motion, rx, sim):
                         np.abs(delta), step)
         lim = np.clip(disp, -95, 95)
 
+        # 实机帧叠加逐缸中位偏移：0mm 遥测 => 机械水平位（各缸零位不同）
+        real_mm = np.clip(lim + np.array(state['zero_mm']), -95, 95)
         if args.mode == 'real' and args.output == 'wifi' and wifi_sock is not None:
-            wifi_sock.sendto(build_frame(lim), (args.esp32_ip, args.esp32_udp))
+            wifi_sock.sendto(build_frame(real_mm), (args.esp32_ip, args.esp32_udp))
         elif args.mode == 'real' and ser and ser.is_open:
-            ser.write(build_frame(lim))
+            ser.write(build_frame(real_mm))
         elif sim is not None:
             sim.command_displacement(lim, DT)
             sim.step()
@@ -342,6 +364,19 @@ async def ws_handler(websocket):
                         with _state_lock:
                             state['manual_disp'] = vals
                             state['recover_from'] = None
+            elif cmd == 'zero_set':
+                z = d.get('zero')
+                # 用自定义6缸输入调平后，把这组值存为中位偏移
+                if isinstance(z, list) and len(z) == 6:
+                    try:
+                        vals = [float(x) for x in z]
+                    except (TypeError, ValueError):
+                        vals = None
+                    if vals is not None and all(np.isfinite(v) and abs(v) <= 95
+                                               for v in vals):
+                        with _state_lock:
+                            state['zero_mm'] = vals
+                        save_zero(vals)
             elif cmd == 'estop':
                 with _state_lock:
                     state['manual_disp'] = [0] * 6

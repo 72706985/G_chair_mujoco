@@ -90,6 +90,14 @@ def main():
                 s = await drain(3)
                 check('非法手动输入容错', s['manual_disp'] is None
                       and s['mode'] == 'sim')
+                # 逐缸中位偏移可设置并保存
+                await ws.send(json.dumps({'cmd': 'zero_set',
+                                          'zero': [1, 2, 3, 4, 5, 6]}))
+                s = await drain(3)
+                check('中位偏移设置', s['zero_mm'] == [1, 2, 3, 4, 5, 6],
+                      str(s['zero_mm']))
+                await ws.send(json.dumps({'cmd': 'zero_set',
+                                          'zero': [0, 0, 0, 0, 0, 0]}))
         asyncio.run(t())
     finally:
         proc.terminate()
