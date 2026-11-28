@@ -270,6 +270,18 @@ def main():
           in open(os.path.join(ROOT, 'host_app.py'), encoding='utf-8').read(),
           'decl=%d use=%d' % (decl, use))
 
+    # 自主 WiFi 模式的关键逻辑静态检查
+    wifi_h = open(os.path.join(ROOT, 'G_chair_esp32', 'src', 'wifi_udp.h'),
+                  encoding='utf-8').read()
+    wifi_cfg = open(os.path.join(ROOT, 'G_chair_esp32', 'include', 'wifi_config.h'),
+                    encoding='utf-8').read()
+    check('自主WiFi关键逻辑',
+          'last_frame_ms = millis();   // 自主模式也算' in main_cpp
+          and 'TELEMETRY_UDP_PORT 4124' in wifi_h
+          and '#define STATUS_IP' in wifi_cfg
+          and all(('#' + c) in main_cpp for c in ('A', 'B', 'ZS')),
+          '看门狗/遥测口/状态IP/#A#B#ZS')
+
     print('\n' + '=' * 50)
     print('结果: %d PASS, %d FAIL' % (PASS, FAIL))
     print('=' * 50)

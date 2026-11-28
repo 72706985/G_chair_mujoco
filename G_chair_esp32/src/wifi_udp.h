@@ -88,10 +88,19 @@ void wifi_loop() {
 }
 
 void wifi_send_status(const char *frame, int len) {
-    if (!haveHost || len <= 0) return;
-    wifiUdp.beginPacket(hostIP, WIFI_UDP_PORT);
-    wifiUdp.write((const uint8_t *)frame, len);
-    wifiUdp.endPacket();
+    if (len <= 0) return;
+    if (haveHost) {
+        wifiUdp.beginPacket(hostIP, WIFI_UDP_PORT);
+        wifiUdp.write((const uint8_t *)frame, len);
+        wifiUdp.endPacket();
+    }
+    // 自主模式下没有控制端包，按配置固定发往监控主机
+    IPAddress monitor;
+    if (monitor.fromString(STATUS_IP) && monitor != IPAddress(0, 0, 0, 0)) {
+        wifiUdp.beginPacket(monitor, WIFI_UDP_PORT);
+        wifiUdp.write((const uint8_t *)frame, len);
+        wifiUdp.endPacket();
+    }
 }
 
 #endif  // USE_WIFI

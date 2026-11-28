@@ -23,6 +23,8 @@ ESP32 ──$状态帧──> 上位机 :4125
    ```
    (若 PlatformIO 联网卡住，用 `esptool write_flash 0x10000 .pio/build/esp32-s3-wifi/firmware.bin`)
 3. 打开串口 115200，看打印的 `[wifi] IP=xxx`，这就是游戏机要发往的地址。
+4. 若上位机只监控不发指令，在 `wifi_config.h` 把 `STATUS_IP` 设为上位机 IP；
+   否则状态帧只发回最近的控制端，自主模式下上位机收不到。
 4. 游戏机 `GchairTelemetry.cs` 顶部：
    ```csharp
    private const string TargetIp = "<ESP32的IP>";
@@ -65,6 +67,7 @@ Web 的 `esp32_cmd` 通过 UDP 把文本命令发到 ESP32 的 4125 口。
 
 - C++ 自主模式使用与 `motion_pipeline.py` 相同的增益/几何/低通/洗出，但**没有**自适应限速器的复杂前瞻，只做了每 20ms 最多 440 步(110mm/s)的限速。
 - 遥测断流 >500ms 时保持当前位置（不回中），避免游戏暂停时砰一下。
+- 自主模式每次推进都会刷新看门狗计时（否则 500ms 就被强制回中，动作会被周期性打断）。
 - 状态帧新增 `A<0/1>` 字段表示自主模式开关；旧解析器只读前 15 字段，兼容。
 
 ## 7. 待实机验证

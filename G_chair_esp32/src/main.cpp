@@ -172,6 +172,7 @@ void wifi_autopilot_apply(float disp_mm[NUM_AXES]) {
         lastCmdSteps[i] += delta;
         move_axis(i, lastCmdSteps[i]);
     }
+    last_frame_ms = millis();   // 自主模式也算“有效控制流”，否则看门狗每500ms回中
     if (!enabled) { enable_drivers(true); enabled = true; }
 }
 

@@ -15,6 +15,12 @@
 #define WIFI_UDP_PORT   4125
 #endif
 
+// 状态帧固定发往的监控主机 IP（可选）。设为 "0.0.0.0" 表示只发给最近的控制端。
+// 自主模式下上位机不发指令，设置这里才能收到 $ 状态帧。
+#ifndef STATUS_IP
+#define STATUS_IP       "0.0.0.0"
+#endif
+
 // WiFi 连接超时（ms），超时后退回 AP 配网模式
 #ifndef WIFI_CONNECT_TIMEOUT
 #define WIFI_CONNECT_TIMEOUT   15000
