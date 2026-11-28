@@ -425,6 +425,8 @@ def load_tuning():
 async def main_async(args):
     global ser, wifi_sock, motion_ref, HTTP_PORT
     HTTP_PORT = args.port
+    with _state_lock:
+        state['mode'] = args.mode
 
     if args.output == 'wifi':
         wifi_sock = socket.socket(socket.AF_INET, socket.SOCK_DGRAM)
