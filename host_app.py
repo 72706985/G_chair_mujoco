@@ -396,6 +396,14 @@ async def ws_handler(websocket):
                             state['zero_mm'] = vals
                             state['manual_disp'] = None   # 保存后回到新中位，避免叠加跳变
                         save_zero(vals)
+                        # 监控模式：同步到 ESP32 RAM；用户点 Web 的"保存零位"再写 NVS
+                        if state['mode'] == 'monitor' and monitor_sock is not None:
+                            for i, mm in enumerate(vals):
+                                steps = int(round(19200 + mm / 0.005))
+                                monitor_sock.sendto(
+                                    ('#Z%d,%d\n' % (i, steps)).encode(),
+                                    (state.get('esp32_ip', '192.168.1.50'),
+                                     state.get('esp32_udp', 4125)))
             elif cmd in ('estop', 'neutral_all'):
                 if state['mode'] == 'monitor' and monitor_sock is not None:
                     monitor_sock.sendto(b'#N\n',

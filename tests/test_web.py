@@ -201,6 +201,20 @@ def main():
                 return json.loads(await asyncio.wait_for(ws.recv(), 3))
         ns = asyncio.run(tn())
         check('monitor回中指令', ns is not None and ns['mode'] == 'monitor')
+        async def tz():
+            import websockets
+            async with websockets.connect('ws://localhost:%d' % (mport + 1)) as ws:
+                await ws.send(json.dumps({'cmd': 'zero_set',
+                                          'zero': [1, 2, 3, 4, 5, 6]}))
+                z = None
+                for _ in range(20):
+                    z = json.loads(await asyncio.wait_for(ws.recv(), 3))
+                    if z.get('zero_mm') == [1, 2, 3, 4, 5, 6]:
+                        break
+                return z
+        zs = asyncio.run(tz())
+        check('monitor零位同步', zs is not None
+              and zs.get('zero_mm') == [1, 2, 3, 4, 5, 6])
         # 录制 $ 状态帧
         async def tr():
             import websockets
