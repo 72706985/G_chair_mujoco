@@ -76,7 +76,7 @@ STATUS.md                 本文：状态快照
 tests/test_chain.py       19 项链路测试
 tests/test_robustness.py   18 项健壮性测试
 tests/test_protocol.py    43 项协议/状态帧/日志分析/常量一致性测试
-tests/test_web.py        13 项 Web/WS 接口+WiFi状态帧测试
+tests/test_web.py        14 项 Web/WS 接口+WiFi状态帧测试
 tests/test_autopilot_parity.py 7 项 C++/Python 算法一致性
 tests/test_autowifi_e2e.py 3 项 自主WiFi端到端（虚拟ESP32）
 tools/preflight.py        上实机前 GO/NO-GO 汇总

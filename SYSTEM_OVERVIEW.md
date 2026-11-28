@@ -94,7 +94,7 @@ cd sim
 | `tests/test_chain.py` | 全链路回归测试（19 项） |
 | `tests/test_robustness.py` | 健壮性测试（18 项） |
 | `tests/test_protocol.py` | 协议/换算/状态帧/日志分析/常量一致性测试（43 项） |
-| `tests/test_web.py` | Web/WS 接口 + WiFi 状态帧测试（13 项） |
+| `tests/test_web.py` | Web/WS 接口 + WiFi 状态帧测试（14 项） |
 | `tests/test_autopilot_parity.py` | C++ 自主算法 vs Python 管线一致性（7 项） |
 | `tests/test_autowifi_e2e.py` | 自主 WiFi 端到端（虚拟 ESP32，3 项） |
 | `tools/preflight.py` | 上实机前 GO/NO-GO 汇总（12 项检查） |
@@ -123,5 +123,5 @@ cd sim
 | 16bit 换算精度 | ±95mm 误差 <0.001mm |
 | RK3566 视觉帧率 | ~13.7 FPS（光流占 97%）；PC ~97 FPS |
 | 全链路测试 | 19 PASS / 0 FAIL |
-| 全部自动化测试 | 103 PASS（19+18+43+13+7+3），preflight 12 项全绿 |
+| 全部自动化测试 | 104 PASS（19+18+43+14+7+3），preflight 12 项全绿 |
 | PC 视觉帧率（--fast） | ~208 FPS（默认 ~97，2× 提速） |

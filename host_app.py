@@ -77,6 +77,7 @@ state = {
 }
 _state_lock = threading.Lock()
 _rec_log = []
+_status_log = []   # monitor 模式：记录 ESP32 $ 状态帧
 
 
 def parse_status_frame(t, hw):
@@ -163,6 +164,12 @@ def wifi_status_rx_loop(port):
                         state['hw']['frames'] += 1
                         state['hw_last_status'] = time.time()
                         state['connected'] = True   # 真正收到回传才算连接
+                        if state['recording']:
+                            _status_log.append(
+                                [time.time() - state['t0']] +
+                                list(state['hw']['cur']) + list(state['hw']['tgt']) +
+                                [state['hw']['limit'], state['hw']['latch'],
+                                 state['hw']['estop'], state['hw']['enabled']])
             except (ValueError, IndexError):
                 pass
 
@@ -325,12 +332,16 @@ async def ws_handler(websocket):
                     save_tuning(p)   # 调参自动持久化，重启后保留
             elif cmd == 'record_start':
                 _rec_log.clear()
+                _status_log.clear()
                 with _state_lock:
                     state['recording'] = True
             elif cmd == 'record_stop':
                 with _state_lock:
                     state['recording'] = False
-                save_log()
+                if state['mode'] == 'monitor':
+                    save_status_log()
+                else:
+                    save_log()
             elif cmd == 'reset':
                 with _state_lock:
                     motion_ref.reset()
@@ -418,6 +429,20 @@ def save_log():
                        ['hwlimit', 'hwlatch', 'hwenabled']))
     np.savetxt(path, np.array(_rec_log), delimiter=',', header=header, comments='')
     print('[record] %s (%d rows)' % (path, len(_rec_log)))
+
+
+def save_status_log():
+    """monitor 模式：保存 ESP32 回传的实际/目标步数序列。"""
+    if not _status_log:
+        return
+    path = os.environ.get('GCHAIR_STATUS_LOG',
+                          os.path.join(HERE, 'output', 'autonomous_log.csv'))
+    os.makedirs(os.path.dirname(os.path.abspath(path)), exist_ok=True)
+    hdr = ','.join(['t'] + ['cur%d' % i for i in range(6)] +
+                   ['tgt%d' % i for i in range(6)] +
+                   ['hwlimit', 'hwlatch', 'hwestop', 'hwenabled'])
+    np.savetxt(path, np.array(_status_log), delimiter=',', header=hdr, comments='')
+    print('[record] %s (%d rows)' % (path, len(_status_log)))
 
 
 async def http_handler(reader, writer):

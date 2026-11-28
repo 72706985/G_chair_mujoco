@@ -166,11 +166,13 @@ def main():
 
     # monitor 模式：只收状态、发指令
     mport = PORT + 30
+    menv = dict(env)
+    menv['GCHAIR_STATUS_LOG'] = os.path.join(tmpdir, 'autonomous_log.csv')
     proc3 = subprocess.Popen([PY, os.path.join(ROOT, 'host_app.py'),
                               '--mode', 'monitor', '--esp32-ip', '127.0.0.1',
                               '--esp32-udp', str(PORT + 40), '--port', str(mport)],
                              stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL,
-                             cwd=ROOT, env=env)
+                             cwd=ROOT, env=menv)
     try:
         time.sleep(3)
         sk = socket.socket(socket.AF_INET, socket.SOCK_DGRAM)
@@ -199,6 +201,26 @@ def main():
                 return json.loads(await asyncio.wait_for(ws.recv(), 3))
         ns = asyncio.run(tn())
         check('monitor回中指令', ns is not None and ns['mode'] == 'monitor')
+        # 录制 $ 状态帧
+        async def tr():
+            import websockets
+            async with websockets.connect('ws://localhost:%d' % (mport + 1)) as ws:
+                await ws.send(json.dumps({'cmd': 'record_start'}))
+                for _ in range(10):
+                    await asyncio.wait_for(ws.recv(), 3)
+                sk2 = socket.socket(socket.AF_INET, socket.SOCK_DGRAM)
+                for _ in range(20):
+                    sk2.sendto(frame.encode(), ('127.0.0.1', PORT + 40))
+                    await asyncio.sleep(0.02)
+                sk2.close()
+                await ws.send(json.dumps({'cmd': 'record_stop'}))
+                for _ in range(10):
+                    await asyncio.wait_for(ws.recv(), 3)
+        asyncio.run(tr())
+        logp = os.path.join(tmpdir, 'autonomous_log.csv')
+        check('monitor状态录制', os.path.exists(logp)
+              and open(logp).readline().startswith('t,cur0'),
+              os.path.basename(logp))
     finally:
         proc3.terminate()
         try:
