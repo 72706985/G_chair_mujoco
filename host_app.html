@@ -77,6 +77,7 @@
     <input type="number" id="c5" value="0" min="-95" max="95" style="width:52px">
     <button onclick="sendManual()">发送并保持</button>
     <button onclick="cmd('zero_set',{zero:manualVals()})" style="background:#374151">以此姿态为中位</button>
+    <button onclick="cmd('zero_set',{zero:[0,0,0,0,0,0]})" style="background:#374151">清除中位偏移</button>
     <div class="legend" id="zerov">当前中位偏移: 0 0 0 0 0 0 mm（已保存到 output/esp32_zero.json）</div>
   </div>
 </div>

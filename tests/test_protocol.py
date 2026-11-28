@@ -6,6 +6,7 @@ import sys
 
 import numpy as np
 
+
 HERE = os.path.dirname(os.path.abspath(__file__))
 ROOT = os.path.join(HERE, '..')
 sys.path.insert(0, ROOT)
@@ -62,6 +63,14 @@ def main():
     check('超程钳位到+95mm', build_frame([1000] * 6)[2:4] == b'\xfe\xaa')
     check('NaN归零中位', build_frame([float('nan')] * 6)[2:4] == b'\x80\x00')
     check('短列表补中位', len(build_frame([1, 2, 3])) == 14)
+    # 逐缸中位偏移：0mm 遥测 + offset 应产出对应步数（实机水平中位）
+    zeros = [1.0, 2.0, 3.0, 4.0, 5.0, 6.0]
+    fz = build_frame(np.array(zeros))
+    decoded = [(fz[2 + 2 * k] << 8) | fz[3 + 2 * k] for k in range(6)]
+    steps = [(v / DIV) - 19200 for v in decoded]
+    check('中位偏移写入帧', all(abs(s / 200.0 - z) < 0.02
+                              for s, z in zip(steps, zeros)),
+          '步数偏移=%s' % [round(s) for s in steps])
     # 在线调参同样拒绝 NaN/Inf，但同包里的有效参数仍应生效
     m = MotionPipeline()
     m.set_params(lpf=0.31, gains={'roll': 44})
@@ -100,7 +109,6 @@ def main():
     print('\n[6] 录制日志分析（新增实际位置列）')
     import subprocess
     import tempfile
-    import numpy as np
     t = np.arange(0, 5, 0.02)
     legs = np.column_stack([10 * np.sin(t)] * 6)
     cur = legs + np.column_stack([0.5 * np.sin(3 * t + i) for i in range(6)])
