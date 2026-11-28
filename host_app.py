@@ -476,20 +476,21 @@ async def main_async(args):
         state['mode'] = args.mode
     if args.mode == 'monitor':
         monitor_sock = socket.socket(socket.AF_INET, socket.SOCK_DGRAM)
+        status_port = args.status_port or args.esp32_udp
         with _state_lock:
             state['esp32_ip'] = args.esp32_ip
             state['esp32_udp'] = args.esp32_udp
         threading.Thread(target=wifi_status_rx_loop,
-                         args=(args.esp32_udp,), daemon=True).start()
-        print('[monitor] 只接收 :%d 状态，指令发往 %s' %
-              (args.esp32_udp, args.esp32_ip))
+                         args=(status_port,), daemon=True).start()
+        print('[monitor] 收状态 :%d，指令发往 %s:%d' %
+              (status_port, args.esp32_ip, args.esp32_udp))
 
     if args.output == 'wifi':
         wifi_sock = socket.socket(socket.AF_INET, socket.SOCK_DGRAM)
         print('[wifi] 输出到 udp://%s:%d' % (args.esp32_ip, args.esp32_udp))
-        # WiFi 模式：在 esp32_udp 端口收 ESP32 的状态回传（与上位机发帧同端口）
+        # WiFi 模式：收状态的本地端口（默认与发帧端口相同，可用 --status-port 分开）
         threading.Thread(target=wifi_status_rx_loop,
-                         args=(args.esp32_udp,), daemon=True).start()
+                         args=(args.status_port or args.esp32_udp,), daemon=True).start()
         # 未收到状态帧前不算“已连接”，否则死 IP 在 Web 上毫无告警
         with _state_lock:
             state['connected'] = False
@@ -623,6 +624,8 @@ def main():
                     help='实机输出方式: serial=USB串口, wifi=UDP到ESP32')
     ap.add_argument('--esp32-ip', default='192.168.1.50', help='WiFi模式下ESP32的IP')
     ap.add_argument('--esp32-udp', type=int, default=4125, help='WiFi模式下ESP32的UDP端口')
+    ap.add_argument('--status-port', type=int, default=0,
+                    help='接收ESP32状态的本地端口(默认同--esp32-udp)')
     ap.add_argument('--port', type=int, default=8765)
     ap.add_argument('--stale', type=float, default=0.5)
     ap.add_argument('--lpf', type=float, default=0.15)

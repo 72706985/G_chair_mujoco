@@ -3,6 +3,16 @@
 > 按时间倒序记录重要改动。当前状态见 `STATUS.md`，系统地图见 `SYSTEM_OVERVIEW.md`。
 
 ## 2026-11-27 23:20 工作流修正
+## 2026-11-28 22:15 自主WiFi端到端验证
+
+- 新增 `tools/virtual_esp32.py`：用编译后的 C++ `autopilot.h` 在主机模拟
+  ESP32 自主模式，收 GTA5 UDP、算 6 缸、回传 `$` 状态。
+- `tests/test_autowifi_e2e.py`：虚拟ESP32 + 上位机 monitor + 模拟遥测，
+  实测状态链路、`#A` 产生位移、`#N` 回中全部 PASS（3 项）。
+- 修复：`#N` 未停自主模式导致回中后立刻被覆盖（实测 cur 从 19200 飘到 31000+）。
+- 上位机新增 `--status-port`，支持状态口与命令口分离（本机模拟必需）。
+- preflight 增至 12 项；自动化测试 103 PASS。
+
 ## 2026-11-28 21:40 自主算法跨语言验证
 
 - 把 ESP32 C++ `autopilot.h`（低通/映射/洗出/IK）在主机端用 stub 编译，

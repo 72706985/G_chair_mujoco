@@ -56,6 +56,11 @@ def main():
     line = [l for l in out.splitlines() if '结果:' in l]
     checks.append(('C++/Python算法一致性', ok, line[-1] if line else '无输出'))
 
+    # 2c3. 自主 WiFi 端到端（虚拟 ESP32）
+    ok, out = run([PY, 'tests/test_autowifi_e2e.py'])
+    line = [l for l in out.splitlines() if '结果:' in l]
+    checks.append(('自主WiFi端到端', ok, line[-1] if line else '无输出'))
+
     # 2d. Web 界面运行时渲染检查（需 node，缺失则跳过）
     import shutil
     if shutil.which('node'):

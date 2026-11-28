@@ -17,7 +17,8 @@ usage() {
   echo "  test-robust  运行健壮性测试(断流/异常/边界/长跑/掉线/停滞)"
   echo "  test-proto   运行协议/换算一致性测试(中位精度/帧格式/状态帧兼容/日志分析)"
   echo "  test-web     运行 Web/WS 接口测试(手动/调参/录制/WiFi状态帧)
-  test-ap      ESP32 C++自主算法 vs Python管线一致性(需g++)"
+  test-ap      ESP32 C++自主算法 vs Python管线一致性(需g++)
+  test-autowifi 自主WiFi端到端(虚拟ESP32+monitor+遥测,需g++)"
   echo "  verify       一键全量验证(测试+自检+校验+三版固件编译)"
   echo "  report       全量验证并存成带时间戳的报告文件"
   echo "  doctor       环境诊断(依赖/串口/ADB/GitHub DNS)
@@ -75,6 +76,9 @@ case "$CMD" in
     ;;
   test-ap)
     exec "$PY" "$HERE/tests/test_autopilot_parity.py"
+    ;;
+  test-autowifi)
+    exec "$PY" "$HERE/tests/test_autowifi_e2e.py"
     ;;
   record)
     exec "$PY" "$HERE/G_chair_mujoco/capture_raw.py" "${1:-60}" "${2:-}"

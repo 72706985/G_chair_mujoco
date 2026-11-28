@@ -318,7 +318,12 @@ void handle_text_cmd(const String &c) {
         } else Serial.println("ERR format #Z<axis>,<steps>");
 #endif
     } else if (c == "#N") {
+#ifdef USE_WIFI
+        autopilotOn = false;   // 回中必须先停自主，否则下一帧立刻覆盖
+        manual_hold_until = millis() + 10000UL;
+#else
         manual_hold_until = 0;
+#endif
         enable_drivers(true); enabled = true;
         go_neutral();
         Serial.println("OK neutral");
