@@ -157,6 +157,27 @@ def main():
     finally:
         os.remove(tmp)
 
+    # 自主模式日志分析器
+    with tempfile.TemporaryDirectory() as td3:
+        ap = os.path.join(td3, 'autonomous_log.csv')
+        ta = np.arange(0, 5, 0.02)
+        ca = 19200 + np.column_stack([200 * np.sin(ta + i * 0.2)
+                                      for i in range(6)])
+        ta_tgt = ca + np.column_stack([5 * np.sin(3 * ta + i)
+                                       for i in range(6)])
+        da = np.column_stack([ta, ca, ta_tgt, np.zeros((len(ta), 3)),
+                              np.ones(len(ta))])
+        np.savetxt(ap, da, delimiter=',',
+                   header=','.join(['t'] + ['cur%d' % i for i in range(6)] +
+                                   ['tgt%d' % i for i in range(6)] +
+                                   ['hwlimit', 'hwlatch', 'hwestop', 'hwenabled']),
+                   comments='')
+        ra = subprocess.run([sys.executable, os.path.join(ROOT, 'tools',
+                                                          'analyze_autonomous.py'), ap],
+                            capture_output=True, text=True)
+        check('自主日志分析', ra.returncode == 0 and '跟踪误差' in ra.stdout
+              and '安全事件' in ra.stdout)
+
     # 原始遥测 → 运行日志 → 分析 的完整工作流
     with tempfile.TemporaryDirectory() as td:
         raw = os.path.join(td, 'raw.csv')
