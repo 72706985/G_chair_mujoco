@@ -386,6 +386,10 @@ async def ws_handler(websocket):
                             state['manual_disp'] = None   # 保存后回到新中位，避免叠加跳变
                         save_zero(vals)
             elif cmd in ('estop', 'neutral_all'):
+                if state['mode'] == 'monitor' and monitor_sock is not None:
+                    monitor_sock.sendto(b'#N\n',
+                                        (state.get('esp32_ip', '192.168.1.50'),
+                                         state.get('esp32_udp', 4125)))
                 with _state_lock:
                     state['manual_disp'] = [0] * 6
                     state['recover_from'] = None

@@ -189,6 +189,16 @@ def main():
         ms = asyncio.run(tm())
         check('monitor模式收状态', ms is not None and ms['mode'] == 'monitor'
               and ms['connected'] is True and ms['hw']['frames'] > 0)
+        # monitor 模式的回中按钮应转成 ESP32 #N 指令，且不会让 WS 断开
+        async def tn():
+            import websockets
+            async with websockets.connect('ws://localhost:%d' % (mport + 1)) as ws:
+                for _ in range(5):
+                    await asyncio.wait_for(ws.recv(), 3)
+                await ws.send(json.dumps({'cmd': 'neutral_all'}))
+                return json.loads(await asyncio.wait_for(ws.recv(), 3))
+        ns = asyncio.run(tn())
+        check('monitor回中指令', ns is not None and ns['mode'] == 'monitor')
     finally:
         proc3.terminate()
         try:
