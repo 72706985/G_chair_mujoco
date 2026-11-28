@@ -17,7 +17,7 @@ import time
 HERE = os.path.dirname(os.path.abspath(__file__))
 ROOT = os.path.join(HERE, '..')
 PY = sys.executable
-PORT = 8960
+PORT = 8900 + os.getpid() % 150
 WS_PORT = PORT + 1
 
 PASS = FAIL = 0
@@ -93,9 +93,14 @@ def main():
                 # 逐缸中位偏移可设置并保存
                 await ws.send(json.dumps({'cmd': 'zero_set',
                                           'zero': [1, 2, 3, 4, 5, 6]}))
-                s = await drain(3)
-                check('中位偏移设置', s['zero_mm'] == [1, 2, 3, 4, 5, 6],
-                      str(s['zero_mm']))
+                z = None
+                for _ in range(20):
+                    st = json.loads(await asyncio.wait_for(ws.recv(), 3))
+                    if 'zero_mm' in st:
+                        z = st['zero_mm']
+                    if z == [1, 2, 3, 4, 5, 6]:
+                        break
+                check('中位偏移设置', z == [1, 2, 3, 4, 5, 6], str(z))
                 await ws.send(json.dumps({'cmd': 'zero_set',
                                           'zero': [0, 0, 0, 0, 0, 0]}))
         asyncio.run(t())
@@ -116,8 +121,8 @@ def main():
     env2 = dict(env)
     proc2 = subprocess.Popen([PY, os.path.join(ROOT, 'host_app.py'),
                               '--mode', 'sim', '--mock', '--output', 'wifi',
-                              '--esp32-ip', '127.0.0.1', '--esp32-udp', '8991',
-                              '--port', '8992'],
+                              '--esp32-ip', '127.0.0.1', '--esp32-udp', str(PORT + 20),
+                              '--port', str(PORT + 10)],
                              stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL,
                              cwd=ROOT, env=env2)
     try:
@@ -128,17 +133,17 @@ def main():
                  ',0,1,0,L3')
         async def tw0():
             import websockets
-            async with websockets.connect('ws://localhost:8993') as ws:
+            async with websockets.connect('ws://localhost:' + str(PORT + 11) + '') as ws:
                 return json.loads(await asyncio.wait_for(ws.recv(), 3))
         import asyncio
         before = asyncio.run(tw0())
         check('WiFi未收到状态不算连接', before['connected'] is False,
               'connected=%s' % before['connected'])
-        sock.sendto(frame.encode(), ('127.0.0.1', 8991))
+        sock.sendto(frame.encode(), ('127.0.0.1', PORT + 20))
 
         async def tw():
             import websockets
-            async with websockets.connect('ws://localhost:8993') as ws:
+            async with websockets.connect('ws://localhost:' + str(PORT + 11) + '') as ws:
                 for _ in range(12):
                     s = json.loads(await asyncio.wait_for(ws.recv(), 3))
                     if s['hw']['frames'] > 0:
