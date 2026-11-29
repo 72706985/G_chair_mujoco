@@ -22,7 +22,8 @@ usage() {
   test-syntax   全仓库脚本语法检查(py/js/sh)"
   echo "  verify       一键全量验证(测试+自检+校验+三版固件编译)"
   echo "  report       全量验证并存成带时间戳的报告文件
-  bringup-report 生成上电前就绪报告(预检+git+硬件清单)"
+  bringup-report 生成上电前就绪报告(预检+git+硬件清单)
+  sync          提交并推送(失败时自动切换GitHub IP)"
   echo "  doctor       环境诊断(依赖/串口/ADB/GitHub DNS)
   check-neutral ESP32六缸中位诊断(默认离线; --serial才发帧)"
   echo "  fwsim        仿真 ESP32 固件步进逻辑(上真实电机前验证时序)"
@@ -118,6 +119,9 @@ case "$CMD" in
     ;;
   bringup-report)
     exec "$PY" "$HERE/tools/bringup_report.py"
+    ;;
+  sync)
+    exec bash "$HERE/tools/git_sync.sh" "${1:-auto: project sync}"
     ;;
   doctor)
     exec "$PY" "$HERE/tools/doctor.py"
