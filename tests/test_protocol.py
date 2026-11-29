@@ -177,6 +177,12 @@ def main():
                             capture_output=True, text=True)
         check('自主日志分析', ra.returncode == 0 and '跟踪误差' in ra.stdout
               and '安全事件' in ra.stdout)
+        wrong = os.path.join(td3, 'host_app_log.csv')
+        open(wrong, 'w').write('t,leg0,leg1\n0,1,2\n')
+        rw = subprocess.run([sys.executable, os.path.join(ROOT, 'tools',
+                                                          'analyze_autonomous.py'), wrong],
+                            capture_output=True, text=True)
+        check('自主日志格式拒绝', rw.returncode != 0 and '请用' in rw.stdout)
 
     # 原始遥测 → 运行日志 → 分析 的完整工作流
     with tempfile.TemporaryDirectory() as td:

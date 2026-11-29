@@ -75,7 +75,7 @@ HOST_APP.md               一键上位机（监控+调参+回放）
 STATUS.md                 本文：状态快照
 tests/test_chain.py       19 项链路测试
 tests/test_robustness.py   18 项健壮性测试
-tests/test_protocol.py    44 项协议/状态帧/日志分析/常量一致性测试
+tests/test_protocol.py    45 项协议/状态帧/日志分析/常量一致性测试
 tests/test_web.py        15 项 Web/WS 接口+WiFi状态帧测试
 tests/test_autopilot_parity.py 7 项 C++/Python 算法一致性
 tests/test_autowifi_e2e.py 3 项 自主WiFi端到端（虚拟ESP32）

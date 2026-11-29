@@ -19,6 +19,12 @@ def main():
     if not os.path.exists(path):
         print('找不到 %s' % path)
         return 1
+    with open(path, encoding='utf-8', errors='ignore') as f:
+        header = f.readline().strip()
+    if header.startswith('t,leg0'):
+        print('这是上位机运行日志，请用 ./run.sh analyze 分析；')
+        print('自主模式日志请用 monitor 模式录制（t,cur0..5,tgt0..5,...）。')
+        return 1
     d = np.loadtxt(path, delimiter=',', skiprows=1)
     if d.ndim == 1:
         d = d.reshape(1, -1)
