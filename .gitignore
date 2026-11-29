@@ -27,3 +27,6 @@ G_chair_esp32/.vscode/
 G_chair_vision/paired_analysis.png
 output/dual_mega_zero.json
 output/esp32_zero.json
+
+# 本地 WiFi 凭据（绝不提交）
+G_chair_esp32/include/wifi_config_local.h

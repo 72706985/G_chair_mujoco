@@ -117,6 +117,13 @@ static void move_axis(int i, long target) {
         if (s.limitLatch < 0 && diff < 0) return;   // 下限位：拒继续向下
         s.limitLatch = 0;                            // 收到离开方向 → 解锁
     }
+    // 目标未变：不要重置 next_at。看门狗每个 loop 都会重复调用本函数，
+    // 若每次都 set_period() 把 next_at 推到 isr_us+period，ISR 将永远等不到
+    // 发射时刻，位置会卡在离目标十几步处（实测 19218 vs 19200）。
+    if (s.target == target && s.target != s.current) {
+        if (!s.running) step_start(s);
+        return;
+    }
     s.target = target;
     long diff = target - s.current;
     if (diff == 0) { if (s.running) step_stop(s); return; }

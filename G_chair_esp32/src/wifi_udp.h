@@ -26,6 +26,12 @@ static unsigned long last_tele_ms = 0, last_ap_tick_ms = 0;
 
 void wifi_setup() {
     WiFi.mode(WIFI_STA);
+    Serial.printf("[wifi] 扫描AP... ");
+    int n = WiFi.scanNetworks();
+    Serial.printf("%d 个\n", n);
+    for (int i = 0; i < n && i < 12; i++)
+        Serial.printf("[wifi]   %d: %s (ch%d, %ddBm)\n",
+                      i, WiFi.SSID(i).c_str(), WiFi.channel(i), WiFi.RSSI(i));
     WiFi.begin(WIFI_SSID, WIFI_PASSWORD);
     Serial.print("[wifi] 连接 ");
     Serial.println(WIFI_SSID);
