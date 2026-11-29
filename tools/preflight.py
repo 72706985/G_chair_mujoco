@@ -61,6 +61,11 @@ def main():
     line = [l for l in out.splitlines() if '结果:' in l]
     checks.append(('自主WiFi端到端', ok, line[-1] if line else '无输出'))
 
+    # 2d0. 全仓库脚本语法检查
+    ok, out = run([PY, 'tests/test_syntax.py'])
+    line = [l for l in out.splitlines() if '结果:' in l]
+    checks.append(('脚本语法检查', ok, line[-1] if line else '无输出'))
+
     # 2d. Web 界面运行时渲染检查（需 node，缺失则跳过）
     import shutil
     if shutil.which('node'):
