@@ -38,11 +38,15 @@ def main():
     print('=' * 50)
     print('Web/WS 控制接口测试')
     print('=' * 50)
-    # 备份 tuning.json（测试会改参数）
+    # 备份 tuning.json / zero.json（测试会改参数）
     tuning = os.path.join(ROOT, 'output', 'tuning.json')
     backup = None
     if os.path.exists(tuning):
         backup = open(tuning).read()
+    zero_file = os.path.join(ROOT, 'output', 'esp32_zero.json')
+    zero_backup = None
+    if os.path.exists(zero_file):
+        zero_backup = open(zero_file).read()
 
     import tempfile
     import shutil
@@ -242,6 +246,10 @@ def main():
         except Exception:
             proc3.kill()
 
+    if zero_backup is not None:
+        open(zero_file, 'w').write(zero_backup)
+    elif os.path.exists(zero_file):
+        os.remove(zero_file)   # 测试产生的零位文件不留
     shutil.rmtree(tmpdir, ignore_errors=True)
 
     print('\n' + '=' * 50)
