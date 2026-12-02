@@ -150,11 +150,12 @@ static void move_axis(int i, long target) {
 
 static long neutral_steps(int i) {
 #ifdef USE_WIFI
-    return CENTER_POS_STEPS + neutralOffset[i];
+    long tgt = CENTER_POS_STEPS + neutralOffset[i];
 #else
     (void)i;
-    return CENTER_POS_STEPS;
+    long tgt = CENTER_POS_STEPS;
 #endif
+    return max(0L, min(softMaxSteps, tgt));
 }
 
 static void enable_drivers(bool on) {
@@ -168,11 +169,10 @@ static void enable_drivers(bool on) {
 static void go_neutral() {
     for (int i = 0; i < NUM_AXES; i++) {
         axes[i].limitLatch = 0;   // 回中位时清除限位锁存，允许自由运动
+        long tgt = neutral_steps(i);
+        move_axis(i, tgt);
 #ifdef USE_WIFI
-        move_axis(i, CENTER_POS_STEPS + neutralOffset[i]);
-        lastCmdSteps[i] = CENTER_POS_STEPS + neutralOffset[i];
-#else
-        move_axis(i, CENTER_POS_STEPS);
+        lastCmdSteps[i] = tgt;
 #endif
     }
 }
@@ -450,8 +450,16 @@ void handle_text_cmd(const String &c) {
             int axis = c.substring(2, comma).toInt();
             long off = c.substring(comma + 1).toInt();
             if (axis >= 0 && axis < NUM_AXES) {
-                neutralOffset[axis] = off;
-                Serial.printf("OK axis%d neutral offset=%ld steps\n", axis, off);
+                long minOff = -CENTER_POS_STEPS;
+                long maxOff = softMaxSteps - CENTER_POS_STEPS;
+                long clamped = max(minOff, min(maxOff, off));
+                neutralOffset[axis] = clamped;
+                if (clamped != off) {
+                    Serial.printf("OK axis%d neutral offset=%ld steps (clamped from %ld)\n",
+                                  axis, clamped, off);
+                } else {
+                    Serial.printf("OK axis%d neutral offset=%ld steps\n", axis, clamped);
+                }
             } else Serial.println("ERR axis 0..5");
         } else Serial.println("ERR format #Z<axis>,<steps>");
 #endif
